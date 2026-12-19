@@ -1,0 +1,3312 @@
+--[[
+====================================================================
+  Snipe For Animals - All-in-One Hub v3.1 (แก้ลิมิตตัวแปร Luau + ฟาร์ม v5 + SFA Hub + หน้าสถานะแยก)
+  แมพ: Snipe For Animals (PlaceId: 134649509355224)
+  รองรับ: มือถือ (Touch) และ คอม (PC) | ตัวรัน Delta / Executor ทั่วไป
+  อ้างอิงเฉพาะข้อมูลจริงจากไฟล์สแกนและสคริปแมพเท่านั้น
+====================================================================
+]]
+
+-- ==================================================================
+-- [1] ค่าที่ปรับได้ (แก้ตัวเลข/ข้อความตรงนี้ได้เลย)
+-- ==================================================================
+local Config = {
+    -- เริ่มทำงานอัตโนมัติทันทีตอนรันหรือไม่ (false = เปิดหน้าต่างรอให้กดเอง)
+    AutoStartFarm = false,
+
+    -- เปิดหน้าต่างสถานะแยกอัตโนมัติตอนรันหรือไม่ (กดปุ่ม "สถานะ" ด้านซ้ายเปิด/ปิดได้ตลอด)
+    ShowStatusOnStart = false,
+    StatusZoneOnlyReachable = false,   -- true = หน้าโซนแสดงเฉพาะด่านที่สโคปถึง, false = แสดงทุกโซนที่มีสัตว์
+
+    -- โหมดการยิงเริ่มต้น:
+    --   "loop"       = สลับยิง–AFK อัตโนมัติแบบ v5 (วาร์ปจุดยิง -> ยิง -> คูลดาวน์วาร์ปไป AFK -> วนลูป)
+    --   "continuous" = ยิงต่อเนื่องแบบ SFA Hub (ไม่วาร์ปหนีจากจุดซูม เหมาะตอนยืนซูมเอง)
+    SnipeMode = "loop",
+
+    -- ตั้งค่าโหมดสลับยิง–AFK (v5)
+    LinePos = Vector3.new(0, 4.3, 24), -- พิกัดเส้นยิง
+    LoopShootGap = 0.45,               -- ดีเลย์ยิงในโหมด v5 (วินาที)
+    RangeMargin = 3,                   -- ระยะเผื่อจากขอบสโคป (studs)
+    ZoneRadius = 3.5,                  -- รัศมีถือว่ายืนอยู่ในโซน AFK
+    LockBase = 7.55,                   -- ค่าฐานคำนวณเวลาคูลดาวน์หลังจับสัตว์ได้
+    LockSlope = 0.2,                   -- ตัวคูณขนาดสัตว์ (scale) สำหรับเวลาคูลดาวน์
+    LockMin = 4,                       -- คูลดาวน์ต่ำสุด (วินาที)
+    LockMax = 12,                      -- คูลดาวน์สูงสุด (วินาที)
+    LockMargin = 0.45,                 -- เผื่อเวลาคูลดาวน์เพิ่ม (วินาที)
+    LineLead = 0.9,                    -- เหลือคูลดาวน์กี่วิให้เตรียมวาร์ปกลับเส้นยิง
+    LineReady = 0.4,                   -- รอกี่วิหลังวาร์ปถึงเส้นยิงก่อนเริ่มยิง
+
+    -- ตั้งค่าโหมดยิงต่อเนื่อง (SFA)
+    ContinuousDelay = 0.65,            -- ดีเลย์ยิงแต่ละนัดในโหมดต่อเนื่อง (วินาที)
+    ContinuousOnlyReachable = true,    -- true = ยิงเฉพาะด่านที่ระยะสโคปถึง (ReachStage)
+    ContinuousAutoWatch = true,        -- true = ส่ง HerdWatch อัตโนมัติให้สัตว์ด่านสูงเกิด
+    ContinuousSendShotFx = true,       -- true = ส่ง ShotFx ตอนยิงในโหมดต่อเนื่อง
+    ContinuousSnipeFlag = true,        -- ค่าพารามิเตอร์ตัวที่ 2 ตอนยิงในโหมดต่อเนื่อง (เหมือน SFA เดิม)
+    ContinuousTpScopeZone = false,     -- true = วาร์ปไปจุดสโคป 1 ครั้งตอนเปิดโหมดต่อเนื่อง
+
+    -- กรองเป้าหมาย (ใช้ได้ทั้ง 2 โหมด | ปล่อยว่าง "" = เลือกตัวดีสุด/ด่านสูงสุดอัตโนมัติ)
+    SnipeTargetName = "",
+
+    -- ระบบ AFK Station
+    PreferAdminAfk = true,             -- true = ถ้ามี AdminAfkStation เกิด ให้วาร์ปไปตรงนั้นก่อน
+    AllowRemoteAfkUpgrade = true,      -- true = ใช้ Remote AfkUpgrade (เช็กเงินก่อนถ้าโหลดโมดูลได้)
+
+    -- ระบบสัตว์เลี้ยง / พาส / Trail / ปืน
+    AutoEquipEvery = 20,               -- รอบใส่สัตว์เลี้ยงดีที่สุดซ้ำ (วินาที)
+    TrailCheckInterval = 5,            -- รอบเช็กและรับ/ใส่ Trail (วินาที)
+
+    -- ระบบ ESP สัตว์ใน HerdView (ไม่ใช้ Remote)
+    EspOnlyReachable = true,           -- true = แสดง ESP เฉพาะด่านที่สโคปถึง
+    EspMaxDistance = 2000,             -- ระยะสูงสุดที่แสดง ESP (studs)
+    EspFilterName = "",                -- กรองชื่อสัตว์ใน ESP (ปล่อยว่าง = แสดงทั้งหมด)
+
+    -- ระบบเสริมการเคลื่อนที่ (ค่าเดิมแมพ: WalkSpeed = 24, JumpPower = 50)
+    WalkSpeedValue = 50,               -- ความเร็ววิ่งเมื่อเปิดวิ่งเร็ว
+    JumpPowerValue = 90,               -- แรงกระโดดเมื่อเปิดกระโดดสูง
+    FlySpeedValue = 70,                -- ความเร็วตอนบิน
+    FloatStepY = 3,                    -- ระยะยกขึ้น/ลงต่อการกดปุ่มตอนลอยตัว
+}
+
+-- ==================================================================
+-- [2] ล้างของเก่าถ้ารันสคริปซ้ำ (ล้างได้ทั้ง SFA Hub และ AUTOFARM v5)
+-- ==================================================================
+local env = (type(getgenv) == "function" and getgenv()) or _G
+if type(env._SFA_AllInOne_Cleanup) == "function" then
+    pcall(env._SFA_AllInOne_Cleanup)
+end
+if type(env.AUTOFARM) == "table" then
+    local oldV5 = env.AUTOFARM
+    oldV5.stop = true
+    if type(oldV5.disconnect) == "function" then pcall(oldV5.disconnect) end
+    if type(oldV5.destroyUI) == "function" then pcall(oldV5.destroyUI) end
+    env.AUTOFARM = nil
+end
+
+-- ==================================================================
+-- [3] Services, Shared Modules และ Remotes จริงในแมพ
+-- ==================================================================
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+local VirtualUser = game:GetService("VirtualUser")
+
+local LocalPlayer = Players.LocalPlayer
+local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes", 10)
+local SharedFolder = ReplicatedStorage:WaitForChild("Shared", 10)
+
+local function getRemote(name)
+    if not RemotesFolder then return nil end
+    return RemotesFolder:FindFirstChild(name)
+end
+
+local function safeRequire(name)
+    if not SharedFolder then return nil end
+    local inst = SharedFolder:FindFirstChild(name)
+    if not inst then return nil end
+    local ok, mod = pcall(require, inst)
+    if ok and type(mod) == "table" then
+        return mod
+    end
+    return nil
+end
+
+local Modules = {
+    ScopeReach = safeRequire("ScopeReach"),
+    AfkStation = safeRequire("AfkStation"),
+    Farm = safeRequire("Farm"),
+    GunShop = safeRequire("GunShop"),
+    ChristmasPass = safeRequire("ChristmasPass"),
+    AnimalIndex = safeRequire("AnimalIndex"),
+    LuckySnipe = safeRequire("LuckySnipe"),
+    Creatures = safeRequire("Creatures"),
+    Eggs = safeRequire("Eggs"),
+    Pets = safeRequire("Pets"),
+    Herd = safeRequire("Herd"),
+    Luck = safeRequire("Luck"),
+    HudStyle = safeRequire("HudStyle"),
+}
+
+local Remotes = {
+    HerdSpawn = getRemote("HerdSpawn"),
+    HerdKill = getRemote("HerdKill"),
+    HerdRefused = getRemote("HerdRefused"),
+    HerdWatch = getRemote("HerdWatch"),
+    HerdShoot = getRemote("HerdShoot"),
+    ShotFx = getRemote("ShotFx"),
+    EggAction = getRemote("EggAction"),
+    EggState = getRemote("EggState"),
+    FarmUpgrade = getRemote("FarmUpgrade"),
+    AfkUpgrade = getRemote("AfkUpgrade"),
+    AfkLeave = getRemote("AfkLeave"),
+    FreeChestClaim = getRemote("FreeChestClaim"),
+    GunShopBuy = getRemote("GunShopBuy"),
+    GunShopEquip = getRemote("GunShopEquip"),
+    GunShopResult = getRemote("GunShopResult"),
+    ChristmasPass = getRemote("ChristmasPass"),
+    ClaimTrail = getRemote("ClaimTrail"),
+    EquipTrail = getRemote("EquipTrail"),
+}
+
+-- ==================================================================
+-- [4] สถานะระบบ ตัวแปรการทำงาน และค่าเดิมของตัวละคร
+-- ==================================================================
+local Alive = true
+local Connections = {}
+
+local State = {
+    -- ระบบฟาร์มหลัก
+    AutoFarm = Config.AutoStartFarm == true,
+    AutoAfkTrain = Config.AutoStartFarm == true,
+    AutoAfkTap = true,
+    UseLuckySnipe = true,
+
+    -- ระบบอัปเกรดและร้านปืน (จาก v5)
+    AutoAfkUpgrade = false,
+    AutoFarmUpgrade = false,
+    AutoBuyGuns = false,
+    AutoEquipGun = false,
+
+    -- ระบบสัตว์เลี้ยง รางวัล และช่วยเล่น
+    AutoEquipBest = false,
+    AutoPass = false,
+    AutoTrails = false,
+    AutoFreeChest = false,
+    AntiAfk = true,
+
+    -- ระบบเสริม (ไม่ใช้ Remote)
+    EspAnimals = false,
+    Noclip = false,
+    FastRun = false,
+    HighJump = false,
+    InfJump = false,
+    Fly = false,
+    Float = false,
+}
+
+local Defaults = {
+    WalkSpeed = 24,
+    JumpPower = 50,
+    JumpHeight = 7.2,
+    UseJumpPower = true,
+}
+
+local Stats = {
+    mode = "idle",
+    zoneName = nil,
+    targetName = nil,
+    targetCash = 0,
+    shots = 0,
+    kills = 0,
+    refused = 0,
+    equips = 0,
+    afkBuys = 0,
+    farmBuys = 0,
+    passClaims = 0,
+    trailClaims = 0,
+    trailEquips = 0,
+    gunBuys = 0,
+    gunEquips = 0,
+    gunFails = 0,
+}
+
+local StatusText = "พร้อมใช้งาน"
+local SavedCollide = {}
+local PetsById = {}       -- [petId] = { Id, Animal, Scale, Mutation, Cash, Sell, Equipped }
+local BagInfo = {
+    total = 0,
+    equipped = 0,
+    maxEquipped = 0,
+    synced = false,
+}
+local CatchHistory = {}   -- ลำดับ 1 = ตัวล่าสุดที่ยิงได้ (เก็บสูงสุด 10 ตัว)
+local MAX_CATCH_HISTORY = 10
+local HerdMeta = {}       -- [herdId] = { Stage, Name, Z }
+local RecentShot = {}     -- [herdId] = os.clock() (สำหรับโหมดต่อเนื่อง)
+
+-- ตัวแปรลูปฟาร์ม v5 (รวมไว้ในตารางเพื่อไม่ให้เกินลิมิต 200 local ของ Luau)
+local FarmLoop = {
+    ShotCounter = 0,
+    LastShotAt = 0,
+    LockUntil = 0,
+    PendingShots = {},
+    BlockedUntil = {},
+    EquipQueued = false,
+    LastEquipAt = 0,
+    LastAutoEquipAt = 0,
+    LastAfkBuyAt = 0,
+    LastFarmBuyAt = 0,
+    LastLeaveAt = 0,
+    LastZoneTpAt = 0,
+    LineReadyAt = 0,
+    NeedLineRepos = false,
+    FreeChestTried = false,
+    StartedAt = os.clock(),
+    LastWatchTime = 0,
+    LastRefusedLog = 0,
+}
+
+-- ตัวแปรร้านปืน
+local Gun = {
+    ACTION_GAP = 1.1,
+    BUY_BACKOFF = 30,
+    EQUIP_BACKOFF = 15,
+    TRIP_TIMEOUT = 14,
+    ARRIVE_WAIT = 0.5,
+    REPLY_WAIT = 4,
+    SHOP_FAR = 6,
+    BlockedUntil = {},
+    EquipBlockedUntil = 0,
+    ShopCooldownUntil = 0,
+    TripActive = false,
+    TripStartedAt = 0,
+    TripTeleAt = 0,
+    PendingBuy = nil,
+    PendingBuyAt = 0,
+    PendingEquip = nil,
+    PendingEquipAt = 0,
+    LastActionAt = 0,
+    ResultAt = 0,
+    ResultOk = false,
+    ResultText = "",
+}
+
+-- ตัวแปร Christmas Pass & Trails
+local Reward = {
+    PASS_CLAIM_GAP = 1.1,
+    PASS_REPLY_WAIT = 8,
+    PASS_MAX_TRIES = 4,
+    PASS_BACKOFF = 300,
+    PassPending = {},
+    PassBackoff = {},
+    LastPassClaimAt = 0,
+    TRAIL_CLAIM_RETRY = 12,
+    LastTrailCheckAt = 0,
+    LastTrailEquipAt = 0,
+    TrailPending = {},
+}
+
+-- ตัวแปรบิน / ลอยตัว
+local Move = {
+    FlyVel = nil,
+    FlyGyro = nil,
+    FlyVertical = 0,
+    FloatPart = nil,
+    FloatTargetY = nil,
+}
+
+local function trackConn(conn)
+    if conn then
+        table.insert(Connections, conn)
+    end
+    return conn
+end
+
+local function setStatus(msg)
+    StatusText = tostring(msg)
+end
+
+local function formatNumber(n)
+    n = tonumber(n) or 0
+    local neg = n < 0
+    n = math.abs(n)
+    local units = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+    local i = 1
+    while n >= 1000 and i < #units do
+        n = n / 1000
+        i = i + 1
+    end
+    local text = (i == 1) and tostring(math.floor(n + 0.5)) or string.format("%.2f%s", n, units[i])
+    return neg and ("-" .. text) or text
+end
+
+-- ==================================================================
+-- [5] เตรียมข้อมูลด่าน สัตว์ และรายการปืนจากแมพจริง
+-- ==================================================================
+local GunList = {}
+if Modules.GunShop and type(Modules.GunShop.ById) == "table" then
+    for _, gun in pairs(Modules.GunShop.ById) do
+        table.insert(GunList, gun)
+    end
+    table.sort(GunList, function(a, b)
+        return (tonumber(a.Order) or 999) < (tonumber(b.Order) or 999)
+    end)
+end
+
+local CreatureStage = {}
+local AnimalCashCache = {}
+local StageIndexByName = {}
+local StageNameByIndex = {}
+local StageCache = {}
+
+local function buildStageAndCreatureCache()
+    table.clear(StageCache)
+    table.clear(StageIndexByName)
+    table.clear(StageNameByIndex)
+
+    if Modules.Creatures and type(Modules.Creatures.index) == "function" then
+        local ok, idxList = pcall(Modules.Creatures.index)
+        if ok and type(idxList) == "table" then
+            for _, a in ipairs(idxList) do
+                if type(a) == "table" and type(a.name) == "string" then
+                    CreatureStage[a.name] = a.stage
+                end
+            end
+        end
+    end
+
+    local stagesFolder = workspace:FindFirstChild("Stages")
+    if stagesFolder then
+        for _, folder in ipairs(stagesFolder:GetChildren()) do
+            local idx = tonumber(folder:GetAttribute("StageIndex")) or tonumber(string.match(folder.Name, "^Stage(%d+)$"))
+            local startZ = tonumber(folder:GetAttribute("StartZ"))
+            local endZ = tonumber(folder:GetAttribute("EndZ"))
+            local floorY = tonumber(folder:GetAttribute("FloorY")) or -15
+            local laneZ = tonumber(folder:GetAttribute("LaneZ"))
+            local sName = tostring(folder:GetAttribute("StageName") or folder.Name)
+
+            if idx then
+                StageIndexByName[sName] = idx
+                StageNameByIndex[idx] = sName
+                if startZ and endZ then
+                    local minZ = math.min(startZ, endZ)
+                    local maxZ = math.max(startZ, endZ)
+                    table.insert(StageCache, {
+                        index = idx,
+                        name = sName,
+                        startZ = startZ,
+                        endZ = endZ,
+                        minZ = minZ,
+                        maxZ = maxZ,
+                        floorY = floorY,
+                        laneZ = laneZ or ((startZ + endZ) * 0.5),
+                    })
+                end
+            end
+        end
+    end
+
+    table.sort(StageCache, function(a, b)
+        return a.index < b.index
+    end)
+end
+
+buildStageAndCreatureCache()
+
+local function cashOf(name)
+    if type(name) ~= "string" then return 0 end
+    local c = AnimalCashCache[name]
+    if c == nil then
+        if Modules.Eggs and type(Modules.Eggs.petCash) == "function" then
+            local ok, value = pcall(Modules.Eggs.petCash, name)
+            c = ok and (tonumber(value) or 0) or 0
+        else
+            c = 0
+        end
+        AnimalCashCache[name] = c
+    end
+    return c
+end
+
+local function getStageByZ(zVal)
+    if type(zVal) ~= "number" or math.abs(zVal) > 50000 then return nil end
+    if #StageCache == 0 then buildStageAndCreatureCache() end
+    for _, st in ipairs(StageCache) do
+        if zVal >= st.minZ and zVal <= st.maxZ then
+            return st
+        end
+    end
+    return nil
+end
+
+local function stageIndexFor(name, zVal)
+    if type(name) == "string" then
+        local stName = CreatureStage[name]
+        if stName and StageIndexByName[stName] then
+            return StageIndexByName[stName]
+        end
+    end
+    local st = getStageByZ(zVal)
+    return st and st.index or 0
+end
+
+-- ฟังก์ชันอ่านข้อมูลความแร ชื่อแสดง สถานะ มิวเทชัน และเงิน/วิ จากโมดูลจริงในแมพ
+local MutationColors = {
+    Silver = Color3.fromRGB(214, 222, 236),
+    Gold = Color3.fromRGB(255, 206, 36),
+    Ruby = Color3.fromRGB(245, 65, 105),
+    Frost = Color3.fromRGB(160, 235, 255),
+    Rainbow = Color3.fromRGB(255, 135, 230),
+}
+
+local function formatCommas(n)
+    local num = math.floor(tonumber(n) or 0)
+    local s = tostring(num)
+    local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    if out:sub(1, 1) == "," then
+        out = out:sub(2)
+    end
+    return out
+end
+
+local function animalShownName(name)
+    if type(name) ~= "string" or name == "" then return "-" end
+    if Modules.Eggs and type(Modules.Eggs.shown) == "function" then
+        local ok, s = pcall(Modules.Eggs.shown, name)
+        if ok and type(s) == "string" and s ~= "" then return s end
+    end
+    return name
+end
+
+local function animalTier(name)
+    if type(name) ~= "string" or name == "" then return "" end
+    if Modules.Eggs and type(Modules.Eggs.tierOf) == "function" then
+        local ok, t = pcall(Modules.Eggs.tierOf, name)
+        if ok and type(t) == "string" then return t end
+    end
+    return ""
+end
+
+local function animalTierShown(tier)
+    if type(tier) ~= "string" or tier == "" then return "ไม่ทราบ" end
+    if Modules.Eggs and type(Modules.Eggs.tierShown) == "function" then
+        local ok, s = pcall(Modules.Eggs.tierShown, tier)
+        if ok and type(s) == "string" and s ~= "" then return s end
+    end
+    return tier
+end
+
+local function animalTierRank(name)
+    local tier = animalTier(name)
+    if tier ~= "" and Modules.Eggs and type(Modules.Eggs.TierRank) == "table" then
+        local r = Modules.Eggs.TierRank[tier]
+        if type(r) == "number" then return r end
+    end
+    return 0
+end
+
+local function animalTierColor(tier)
+    if type(tier) == "string" and tier ~= "" and Modules.HudStyle and type(Modules.HudStyle.Rarity) == "table" then
+        local pair = Modules.HudStyle.Rarity[tier]
+        if type(pair) == "table" and typeof(pair[1]) == "Color3" then
+            return pair[1]
+        end
+    end
+    return Color3.fromRGB(185, 195, 215)
+end
+
+local function sizeLabelOf(scale)
+    local sc = tonumber(scale) or 1
+    if Modules.Luck and type(Modules.Luck.sizeName) == "function" then
+        local ok, s = pcall(Modules.Luck.sizeName, sc)
+        if ok and type(s) == "string" and s ~= "" then
+            return s
+        end
+    end
+    return nil
+end
+
+local function catchOddsOf(animal, scale, mutation)
+    if Modules.Herd and type(Modules.Herd.catchOdds) == "function" then
+        local ok, n = pcall(Modules.Herd.catchOdds, animal, scale or 1, mutation)
+        if ok and type(n) == "number" and n > 0 then
+            return n
+        end
+    end
+    return nil
+end
+
+local function calcPetCash(animal, scale, mutation, petId)
+    if type(petId) == "number" and PetsById[petId] and type(PetsById[petId].Cash) == "number" then
+        return PetsById[petId].Cash, PetsById[petId].Sell
+    end
+    if Modules.Pets and type(Modules.Pets.cash) == "function" then
+        local ok, c = pcall(Modules.Pets.cash, {
+            Animal = animal,
+            Scale = scale or 1,
+            Mutation = mutation,
+        })
+        if ok and type(c) == "number" and c > 0 then
+            return c, nil
+        end
+    end
+    local base = cashOf(animal)
+    local sc = tonumber(scale) or 1
+    return base * sc, nil
+end
+
+local function getCurrentGunName()
+    local gunId = tonumber(LocalPlayer:GetAttribute("GunId"))
+    if not gunId then return "-" end
+    if Modules.GunShop then
+        if type(Modules.GunShop.ById) == "table" and Modules.GunShop.ById[gunId] and Modules.GunShop.ById[gunId].Name then
+            return tostring(Modules.GunShop.ById[gunId].Name)
+        end
+        if type(Modules.GunShop.display) == "function" then
+            local ok, d = pcall(Modules.GunShop.display, gunId)
+            if ok and type(d) == "string" and d ~= "" then return d end
+        end
+    end
+    return "Gun #" .. tostring(gunId)
+end
+
+local TotalNormalIndexCount = nil
+local function getIndexProgress()
+    local unlockedCount = 0
+    if Modules.AnimalIndex and type(Modules.AnimalIndex.unlocked) == "function" then
+        local ok, map = pcall(Modules.AnimalIndex.unlocked, LocalPlayer)
+        if ok and type(map) == "table" then
+            for _, v in pairs(map) do
+                if v == true then unlockedCount = unlockedCount + 1 end
+            end
+        end
+    else
+        local raw = LocalPlayer:GetAttribute("UnlockedAnimals")
+        if type(raw) == "string" and raw ~= "" then
+            for _ in string.gmatch(raw, "[^,]+") do
+                unlockedCount = unlockedCount + 1
+            end
+        end
+    end
+
+    if TotalNormalIndexCount == nil then
+        local total = 0
+        if Modules.AnimalIndex and type(Modules.AnimalIndex.stages) == "function" then
+            local ok, stages = pcall(Modules.AnimalIndex.stages, false)
+            if ok and type(stages) == "table" then
+                for _, st in ipairs(stages) do
+                    if type(st) == "table" and type(st.Animals) == "table" then
+                        local isAdmin = type(Modules.AnimalIndex.adminOnly) == "function" and select(2, pcall(Modules.AnimalIndex.adminOnly, st.Name)) == true
+                        local isLim = type(Modules.AnimalIndex.limited) == "function" and select(2, pcall(Modules.AnimalIndex.limited, st.Name)) == true
+                        if not isAdmin and not isLim then
+                            total = total + #st.Animals
+                        end
+                    end
+                end
+            end
+        end
+        TotalNormalIndexCount = total
+    end
+    return unlockedCount, TotalNormalIndexCount
+end
+
+local function getEquippedSummaryText()
+    if BagInfo.synced then
+        return string.format("%d / %d (ในกระเป๋า %d)", BagInfo.equipped, BagInfo.maxEquipped, BagInfo.total)
+    end
+    local raw = LocalPlayer:GetAttribute("EquippedPets")
+    if type(raw) == "string" and raw ~= "" then
+        local cnt = 0
+        for _ in string.gmatch(raw, "[^,]+") do
+            cnt = cnt + 1
+        end
+        return tostring(cnt) .. " ตัว (กำลังใส่)"
+    end
+    return "-"
+end
+
+-- ==================================================================
+-- [6] ฟังก์ชันช่วยจัดการตัวละคร วาร์ป จุด AFK และกด GUI/Prompt
+-- ==================================================================
+local function getChar()
+    return LocalPlayer.Character
+end
+
+local function getHumanoid()
+    local char = getChar()
+    return char and char:FindFirstChildOfClass("Humanoid") or nil
+end
+
+local function getRoot()
+    local char = getChar()
+    return char and char:FindFirstChild("HumanoidRootPart") or nil
+end
+
+local function saveHumanoidDefaults(hum)
+    if not hum then return end
+    if not State.FastRun then
+        Defaults.WalkSpeed = hum.WalkSpeed
+    end
+    if not State.HighJump then
+        Defaults.JumpPower = hum.JumpPower
+        Defaults.JumpHeight = hum.JumpHeight
+        Defaults.UseJumpPower = hum.UseJumpPower
+    end
+end
+
+local function teleportPos(pos, yOffset)
+    local root = getRoot()
+    if not root or typeof(pos) ~= "Vector3" then return false end
+    return pcall(function()
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+        root.CFrame = CFrame.new(pos + Vector3.new(0, yOffset or 0, 0))
+    end)
+end
+
+local function findTaggedPos(tagName, fallbackPos)
+    for _, inst in ipairs(CollectionService:GetTagged(tagName)) do
+        if inst:IsDescendantOf(workspace) then
+            if inst:IsA("BasePart") then
+                return inst.Position
+            elseif inst:IsA("Model") then
+                local ok, cf = pcall(function() return inst:GetPivot() end)
+                if ok and cf then return cf.Position end
+            end
+        end
+    end
+    return fallbackPos
+end
+
+local function getMyAfkStation()
+    local folder = workspace:FindFirstChild("AfkStations")
+    if not folder then return nil end
+    local byName = folder:FindFirstChild(tostring(LocalPlayer.UserId))
+    if byName then return byName end
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:GetAttribute("Owner") == LocalPlayer.UserId then
+            return m
+        end
+    end
+    return nil
+end
+
+local function getAfkOriginPos(stationModel)
+    if not stationModel then return nil end
+    local origin = stationModel:GetAttribute("Origin")
+    if typeof(origin) == "CFrame" then
+        return origin.Position
+    end
+    local zone = stationModel:FindFirstChild("Zone")
+    if zone then
+        if zone:IsA("BasePart") then
+            return zone.Position
+        elseif zone:IsA("Model") then
+            local ok, cf = pcall(function() return zone:GetPivot() end)
+            if ok and cf then return cf.Position end
+        end
+    end
+    local ok, cf = pcall(function() return stationModel:GetPivot() end)
+    return (ok and cf) and cf.Position or nil
+end
+
+local function getPreferredAfkStation()
+    if Config.PreferAdminAfk then
+        local adminStation = workspace:FindFirstChild("AdminAfkStation")
+        if adminStation and not adminStation:GetAttribute("Leaving") then
+            local pos = getAfkOriginPos(adminStation)
+            if pos then
+                return adminStation, pos, "Admin AFK Station"
+            end
+        end
+    end
+    local mySt = getMyAfkStation()
+    local pos = getAfkOriginPos(mySt)
+    if pos then
+        return mySt, pos, "AFK Station"
+    end
+    return nil, nil, nil
+end
+
+local function leaveAfkIfNeeded(now, hrp)
+    if not Remotes.AfkLeave or now - FarmLoop.LastLeaveAt <= 0.8 then return end
+    local training = LocalPlayer:GetAttribute("AfkTraining") == true
+    local nearStation = false
+    if hrp then
+        local _, stPos = getPreferredAfkStation()
+        if stPos and (hrp.Position - stPos).Magnitude < 25 then
+            nearStation = true
+        else
+            local myPos = getAfkOriginPos(getMyAfkStation())
+            if myPos and (hrp.Position - myPos).Magnitude < 25 then
+                nearStation = true
+            end
+        end
+    end
+    if training or nearStation then
+        FarmLoop.LastLeaveAt = now
+        pcall(function() Remotes.AfkLeave:FireServer() end)
+    end
+end
+
+local function trainAtPreferredStation(hrp, now)
+    local _, stPos, label = getPreferredAfkStation()
+    if not stPos or not hrp then return false end
+    local flatDist = ((hrp.Position - stPos) * Vector3.new(1, 0, 1)).Magnitude
+    local training = LocalPlayer:GetAttribute("AfkTraining") == true
+    if flatDist > Config.ZoneRadius or (not training and now - FarmLoop.LastZoneTpAt > 1.2) then
+        FarmLoop.LastZoneTpAt = now
+        teleportPos(stPos, 4.2)
+        setStatus("วาร์ปฝึกที่ " .. label)
+    end
+    return true
+end
+
+local function getAfkLevel()
+    if Modules.AfkStation and type(Modules.AfkStation.level) == "function" then
+        local ok, lvl = pcall(Modules.AfkStation.level, LocalPlayer)
+        if ok and type(lvl) == "number" then
+            return lvl
+        end
+    end
+    local attrLvl = tonumber(LocalPlayer:GetAttribute("AfkLevel"))
+    if attrLvl then return attrLvl end
+    return getMyAfkStation() and 1 or 0
+end
+
+local function clickGuiButton(btn)
+    if not btn or not btn:IsA("GuiButton") then return false end
+    if type(firesignal) == "function" then
+        if pcall(firesignal, btn.Activated) then return true end
+    end
+    if type(getconnections) == "function" then
+        local ok, conns = pcall(getconnections, btn.Activated)
+        if ok and type(conns) == "table" then
+            local fired = false
+            for _, c in ipairs(conns) do
+                if c.Function or c.Fire then
+                    pcall(function() c:Fire() end)
+                    fired = true
+                end
+            end
+            if fired then return true end
+        end
+    end
+    return false
+end
+
+local function triggerPrompt(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Enabled then
+        return false
+    end
+    if type(fireproximityprompt) == "function" then
+        return pcall(fireproximityprompt, prompt)
+    end
+    return false
+end
+
+local function getAnimalTargetPos(model)
+    local head = model:FindFirstChild("Head")
+    if head and head:IsA("BasePart") then
+        return head.Position, head
+    end
+    local body = model:FindFirstChild("Body")
+    if body and body:IsA("BasePart") then
+        return body.Position, body
+    end
+    local part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+    if part then
+        return part.Position, part
+    end
+    local ok, cf = pcall(function() return model:GetPivot() end)
+    if ok and cf then return cf.Position, nil end
+    return nil, nil
+end
+
+-- ==================================================================
+-- [7] ฟัง Event จริงจากเซิร์ฟเวอร์ (HerdSpawn / HerdKill / HerdRefused / GunShopResult)
+-- ==================================================================
+if Remotes.HerdSpawn then
+    trackConn(Remotes.HerdSpawn.OnClientEvent:Connect(function(data)
+        if not Alive then return end
+        if type(data) == "table" and type(data.Id) == "number" then
+            HerdMeta[data.Id] = {
+                Stage = data.Stage,
+                Name = data.Name,
+                Z = data.Z,
+            }
+        end
+    end))
+end
+
+if Remotes.EggState then
+    trackConn(Remotes.EggState.OnClientEvent:Connect(function(data)
+        if not Alive or type(data) ~= "table" then return end
+        local pets = type(data.Pets) == "table" and data.Pets or {}
+        local eq = type(data.Equipped) == "table" and data.Equipped or {}
+        table.clear(PetsById)
+        for _, pet in ipairs(pets) do
+            if type(pet) == "table" and type(pet.Id) == "number" then
+                PetsById[pet.Id] = pet
+            end
+        end
+        BagInfo.total = #pets
+        BagInfo.equipped = #eq
+        BagInfo.maxEquipped = tonumber(data.MaxEquipped) or BagInfo.maxEquipped
+        BagInfo.synced = true
+
+        -- อัปเดตเงิน/วิ และราคาขายจริงให้ประวัติที่จับได้ล่าสุด
+        for _, entry in ipairs(CatchHistory) do
+            if type(entry.petId) == "number" and PetsById[entry.petId] then
+                local p = PetsById[entry.petId]
+                if type(p.Cash) == "number" then entry.cash = p.Cash end
+                if type(p.Sell) == "number" then entry.sell = p.Sell end
+            end
+        end
+    end))
+end
+
+if Remotes.HerdKill then
+    trackConn(Remotes.HerdKill.OnClientEvent:Connect(function(herdId, userId, animal, scale, mutation, mystery, petId)
+        if not Alive then return end
+        if type(herdId) == "number" then
+            HerdMeta[herdId] = nil
+            RecentShot[herdId] = nil
+            FarmLoop.PendingShots[herdId] = nil
+            FarmLoop.BlockedUntil[herdId] = os.clock() + 30
+        end
+        if userId == LocalPlayer.UserId and type(animal) == "string" then
+            Stats.kills = Stats.kills + 1
+            FarmLoop.EquipQueued = true
+            local sc = tonumber(scale) or 1
+            local mut = (type(mutation) == "string" and mutation ~= "") and mutation or nil
+            local lock = math.clamp(Config.LockBase + Config.LockSlope * sc, Config.LockMin, Config.LockMax) + Config.LockMargin
+            FarmLoop.LockUntil = math.max(FarmLoop.LockUntil, os.clock() + lock)
+
+            local tier = animalTier(animal)
+            local cashVal, sellVal = calcPetCash(animal, sc, mut, petId)
+            local entry = {
+                time = os.date("%H:%M:%S"),
+                animal = animal,
+                shown = animalShownName(animal),
+                tier = tier,
+                tierShown = animalTierShown(tier),
+                tierColor = animalTierColor(tier),
+                scale = sc,
+                sizeName = sizeLabelOf(sc),
+                mutation = mut,
+                mystery = mystery == true,
+                petId = type(petId) == "number" and petId or nil,
+                cash = cashVal or 0,
+                sell = sellVal,
+                odds = catchOddsOf(animal, sc, mut),
+            }
+            table.insert(CatchHistory, 1, entry)
+            while #CatchHistory > MAX_CATCH_HISTORY do
+                table.remove(CatchHistory)
+            end
+
+            local mutTxt = mut and (mut .. " ") or ""
+            setStatus(string.format("จับได้: %s%s (x%g | $%s/วิ)", mutTxt, entry.shown, sc, formatNumber(entry.cash)))
+        end
+    end))
+end
+
+if Remotes.HerdRefused then
+    trackConn(Remotes.HerdRefused.OnClientEvent:Connect(function(herdId, reason)
+        if not Alive then return end
+        if type(herdId) == "number" then
+            FarmLoop.PendingShots[herdId] = nil
+        end
+        Stats.refused = Stats.refused + 1
+        local now = os.clock()
+        if reason == "Far" and type(herdId) == "number" then
+            FarmLoop.BlockedUntil[herdId] = now + 2.5
+        elseif reason == "Line" then
+            FarmLoop.NeedLineRepos = true
+        elseif reason == "Yours" and type(herdId) == "number" then
+            FarmLoop.BlockedUntil[herdId] = now + 60
+        elseif reason == "Wait" then
+            FarmLoop.LockUntil = math.max(FarmLoop.LockUntil, now + 1.1)
+        elseif reason == "Gone" and type(herdId) == "number" then
+            FarmLoop.BlockedUntil[herdId] = now + 60
+        else
+            if now - FarmLoop.LastRefusedLog >= 2 then
+                FarmLoop.LastRefusedLog = now
+                setStatus("เซิร์ฟเวอร์ปฏิเสธ: " .. tostring(reason))
+            end
+        end
+    end))
+end
+
+if Remotes.GunShopResult then
+    trackConn(Remotes.GunShopResult.OnClientEvent:Connect(function(data)
+        if not Alive then return end
+        Gun.ResultAt = os.clock()
+        Gun.ResultOk = type(data) == "table" and data.Ok == true
+        if type(data) == "table" then
+            Gun.ResultText = tostring(data.Text or "")
+        else
+            Gun.ResultText = tostring(data or "")
+        end
+    end))
+end
+
+-- ==================================================================
+-- [8] ระบบย่อยอัตโนมัติ (EquipBest / Pass / Trails / Upgrades / GunShop)
+-- ==================================================================
+local function equipBestPets(now)
+    if not Remotes.EggAction or now - FarmLoop.LastEquipAt < 0.8 then return end
+    FarmLoop.LastEquipAt = now
+    FarmLoop.LastAutoEquipAt = now
+    pcall(function() Remotes.EggAction:FireServer("EquipBest") end)
+    Stats.equips = Stats.equips + 1
+end
+
+local function readPassData()
+    local raw = LocalPlayer:GetAttribute("ChristmasPass")
+    if type(raw) ~= "string" then return nil end
+    local ok, data = pcall(HttpService.JSONDecode, HttpService, raw)
+    if ok and type(data) == "table" then return data end
+    return nil
+end
+
+local function sendPassClaim(key, now, ...)
+    if not Remotes.ChristmasPass then return false end
+    local p = Reward.PassPending[key]
+    if p then
+        if now - p.at < Reward.PASS_REPLY_WAIT then return false end
+        if p.n >= Reward.PASS_MAX_TRIES then
+            Reward.PassPending[key] = nil
+            Reward.PassBackoff[key] = now + Reward.PASS_BACKOFF
+            return false
+        end
+    end
+    if (Reward.PassBackoff[key] or 0) > now then return false end
+    local n = p and p.n or 0
+    local args = { ... }
+    pcall(function() Remotes.ChristmasPass:FireServer((table.unpack or unpack)(args)) end)
+    Reward.PassPending[key] = { at = now, n = n + 1 }
+    Reward.LastPassClaimAt = now
+    Stats.passClaims = Stats.passClaims + 1
+    setStatus("รับรางวัล Pass: " .. key)
+    return true
+end
+
+local function stepPassClaims(now)
+    if not State.AutoPass or not Modules.ChristmasPass or not Remotes.ChristmasPass then return end
+    if now - Reward.LastPassClaimAt < Reward.PASS_CLAIM_GAP then return end
+    local data = readPassData()
+    if not data then return end
+
+    for key, p in pairs(Reward.PassPending) do
+        if now - p.at > Reward.PASS_REPLY_WAIT + Reward.PASS_BACKOFF then
+            Reward.PassPending[key] = nil
+        end
+    end
+
+    local CP = Modules.ChristmasPass
+    local okTier, maxTier = pcall(CP.tier, tonumber(data.XP) or 0)
+    maxTier = okTier and tonumber(maxTier) or 0
+
+    for tier = 1, maxTier do
+        local okFree, claimedFree = pcall(CP.claimed, data.Free, tier)
+        if okFree and not claimedFree then
+            if sendPassClaim("tier_free_" .. tier, now, "Tier", "Free", tier) then return end
+        else
+            local okPOpen, premOpen = pcall(CP.premiumOpen, tier, data)
+            local okPrem, claimedPrem = pcall(CP.claimed, data.Prem, tier)
+            if okPOpen and premOpen and okPrem and not claimedPrem then
+                if sendPassClaim("tier_prem_" .. tier, now, "Tier", "Premium", tier) then return end
+            end
+        end
+    end
+
+    if type(data.Slots) == "table" then
+        for i, slot in ipairs(data.Slots) do
+            if type(slot) == "table" and slot.Claimed ~= true and (tonumber(slot.Got) or 0) >= (tonumber(slot.Goal) or 1) then
+                local key = string.format("quest_%s_%d_%s", tostring(data.Hour), i, tostring(slot.Id))
+                if sendPassClaim(key, now, "Quest", i) then return end
+            end
+        end
+    end
+
+    if type(data.Daily) == "table" and type(data.Daily.Slots) == "table" then
+        for i, slot in ipairs(data.Daily.Slots) do
+            if type(slot) == "table" and slot.Claimed ~= true and (tonumber(slot.Got) or 0) >= (tonumber(slot.Goal) or 1) then
+                local key = string.format("daily_%s_%d_%s", tostring(data.Daily.Day), i, tostring(slot.Id))
+                if sendPassClaim(key, now, "Daily", i) then return end
+            end
+        end
+    end
+end
+
+local function stepTrails(now)
+    if not State.AutoTrails or not Modules.AnimalIndex then return end
+    if now - Reward.LastTrailCheckAt < (tonumber(Config.TrailCheckInterval) or 5) then return end
+    Reward.LastTrailCheckAt = now
+
+    local AI = Modules.AnimalIndex
+    if Remotes.ClaimTrail and type(AI.claimable) == "function" then
+        local okC, claimable = pcall(AI.claimable, LocalPlayer)
+        if okC and type(claimable) == "table" then
+            for stageName, canClaim in pairs(claimable) do
+                if canClaim == true and type(stageName) == "string" and now - (Reward.TrailPending[stageName] or 0) >= Reward.TRAIL_CLAIM_RETRY then
+                    Reward.TrailPending[stageName] = now
+                    pcall(function() Remotes.ClaimTrail:FireServer(stageName) end)
+                    Stats.trailClaims = Stats.trailClaims + 1
+                    setStatus("รับ Trail ด่าน: " .. stageName)
+                    return
+                end
+            end
+        end
+    end
+
+    if Remotes.EquipTrail and type(AI.claimed) == "function" and type(AI.trail) == "function" and type(AI.stages) == "function" then
+        local okD, claimed = pcall(AI.claimed, LocalPlayer)
+        if not okD or type(claimed) ~= "table" then return end
+        local okCur, current = pcall(AI.trail, LocalPlayer)
+        local okS, stages = pcall(AI.stages, LocalPlayer)
+        local desired = nil
+        if okS and type(stages) == "table" then
+            for _, s in ipairs(stages) do
+                local name = type(s) == "table" and s.Name or s
+                if type(name) == "string" and claimed[name] then
+                    desired = name
+                end
+            end
+        end
+        if desired and okCur and desired ~= current and now - Reward.LastTrailEquipAt >= 2.5 then
+            Reward.LastTrailEquipAt = now
+            pcall(function() Remotes.EquipTrail:FireServer(desired) end)
+            Stats.trailEquips = Stats.trailEquips + 1
+            setStatus("ใส่ Trail: " .. desired)
+        end
+    end
+end
+
+local function findGunShopPad()
+    for _, pad in ipairs(CollectionService:GetTagged("GunShopPad")) do
+        if pad:IsA("BasePart") then return pad end
+    end
+    return nil
+end
+
+local function stepGunShop(now, hrp, budget)
+    if not (State.AutoBuyGuns or State.AutoEquipGun) then
+        Gun.TripActive = false
+        return false
+    end
+    if not Modules.GunShop or not Remotes.GunShopBuy or not Remotes.GunShopEquip then
+        return false
+    end
+    local GS = Modules.GunShop
+
+    if Gun.PendingBuy then
+        local gun = Gun.PendingBuy
+        local okOwned, owned = pcall(GS.owned, LocalPlayer)
+        if okOwned and type(owned) == "table" and owned[gun.Id] then
+            Gun.PendingBuy = nil
+            Stats.gunBuys = Stats.gunBuys + 1
+            setStatus("ซื้อปืนแล้ว: " .. tostring(gun.Name))
+            return true
+        end
+        local resultFresh = Gun.ResultAt >= Gun.PendingBuyAt
+        local failed = resultFresh and not Gun.ResultOk
+        if failed or now - Gun.PendingBuyAt >= Gun.REPLY_WAIT then
+            Gun.PendingBuy = nil
+            Gun.BlockedUntil[gun.Id] = now + Gun.BUY_BACKOFF
+            Gun.TripActive = false
+            Gun.ShopCooldownUntil = now + 5
+            Stats.gunFails = Stats.gunFails + 1
+            setStatus("ซื้อปืนไม่สำเร็จ: " .. tostring(gun.Name))
+        end
+        return true
+    end
+
+    if Gun.PendingEquip then
+        local gun = Gun.PendingEquip
+        if tonumber(LocalPlayer:GetAttribute("GunId")) == gun.Id then
+            Gun.PendingEquip = nil
+            Stats.gunEquips = Stats.gunEquips + 1
+            setStatus("ใส่ปืนแล้ว: " .. tostring(gun.Name))
+            return true
+        end
+        local resultFresh = Gun.ResultAt >= Gun.PendingEquipAt
+        local failed = resultFresh and not Gun.ResultOk
+        if failed or now - Gun.PendingEquipAt >= Gun.REPLY_WAIT then
+            Gun.PendingEquip = nil
+            Gun.EquipBlockedUntil = now + Gun.EQUIP_BACKOFF
+            Gun.TripActive = false
+            Gun.ShopCooldownUntil = now + 3
+            Stats.gunFails = Stats.gunFails + 1
+            setStatus("ใส่ปืนไม่สำเร็จ: " .. tostring(gun.Name))
+        end
+        return true
+    end
+
+    local tut = LocalPlayer:GetAttribute("Tutorial")
+    if type(tut) ~= "number" or tut < 6 then
+        Gun.TripActive = false
+        return false
+    end
+    if now < Gun.ShopCooldownUntil then return false end
+    if Gun.TripActive and now - Gun.TripStartedAt > Gun.TRIP_TIMEOUT then
+        Gun.TripActive = false
+        Gun.ShopCooldownUntil = now + 10
+        Stats.gunFails = Stats.gunFails + 1
+        setStatus("ไปร้านปืนหมดเวลา (รอสักครู่)")
+        return false
+    end
+
+    local okOwned, owned = pcall(GS.owned, LocalPlayer)
+    local okBest, best = pcall(GS.best, LocalPlayer)
+    if not okOwned or type(owned) ~= "table" then return false end
+    local bestOrder = (okBest and best and tonumber(best.Order)) or 0
+
+    local candidate = nil
+    if State.AutoBuyGuns then
+        for _, gun in ipairs(GunList) do
+            local order = tonumber(gun.Order) or 0
+            if order > bestOrder and not owned[gun.Id] then
+                local okPrice, price = pcall(GS.price, LocalPlayer, gun)
+                price = okPrice and tonumber(price) or math.huge
+                if price > budget then break end
+                if now >= (Gun.BlockedUntil[gun.Id] or 0) then
+                    candidate = gun
+                end
+            end
+        end
+    end
+
+    local equipTarget = nil
+    if State.AutoEquipGun and okBest and best and now >= Gun.EquipBlockedUntil then
+        if tonumber(LocalPlayer:GetAttribute("GunId")) ~= best.Id then
+            equipTarget = best
+        end
+    end
+
+    if not candidate and not equipTarget then
+        Gun.TripActive = false
+        return false
+    end
+
+    if not Gun.TripActive then
+        Gun.TripActive = true
+        Gun.TripStartedAt = now
+        Gun.TripTeleAt = 0
+        leaveAfkIfNeeded(now, hrp)
+    end
+    Stats.mode = "shop"
+
+    local pad = findGunShopPad()
+    if not pad then
+        Gun.TripActive = false
+        Gun.ShopCooldownUntil = now + Gun.BUY_BACKOFF
+        setStatus("ไม่พบจุดร้านปืน (GunShopPad)")
+        return false
+    end
+
+    local dest = pad.Position + Vector3.new(0, 4, 0)
+    local flat = (hrp.Position - dest) * Vector3.new(1, 0, 1)
+    if flat.Magnitude > Gun.SHOP_FAR then
+        if now - Gun.TripTeleAt > 0.5 then
+            Gun.TripTeleAt = now
+            teleportPos(dest, 0)
+            setStatus("วาร์ปไปร้านปืน...")
+        end
+        return true
+    end
+    if Gun.TripTeleAt == 0 then Gun.TripTeleAt = now end
+    if now - Gun.TripTeleAt < Gun.ARRIVE_WAIT then return true end
+    if now - Gun.LastActionAt < Gun.ACTION_GAP then return true end
+
+    if candidate then
+        Gun.LastActionAt = now
+        Gun.PendingBuy = candidate
+        Gun.PendingBuyAt = now
+        Gun.ResultAt = 0
+        Gun.ResultOk = false
+        Gun.ResultText = ""
+        pcall(function() Remotes.GunShopBuy:FireServer(candidate.Id) end)
+        setStatus("ส่งคำสั่งซื้อปืน: " .. tostring(candidate.Name))
+        return true
+    end
+
+    if equipTarget then
+        Gun.LastActionAt = now
+        Gun.PendingEquip = equipTarget
+        Gun.PendingEquipAt = now
+        Gun.ResultAt = 0
+        Gun.ResultOk = false
+        Gun.ResultText = ""
+        pcall(function() Remotes.GunShopEquip:FireServer(equipTarget.Id) end)
+        setStatus("ส่งคำสั่งใส่ปืน: " .. tostring(equipTarget.Name))
+        return true
+    end
+    return false
+end
+
+local function stepUpgrades(now, money, afkLevel)
+    if State.AutoAfkUpgrade and now - FarmLoop.LastAfkBuyAt > 1.8 then
+        if Modules.AfkStation and type(Modules.AfkStation.after) == "function" then
+            local okNext, nextAfk = pcall(Modules.AfkStation.after, afkLevel)
+            if okNext and type(nextAfk) == "table" and tonumber(nextAfk.Price) and money >= nextAfk.Price then
+                FarmLoop.LastAfkBuyAt = now
+                money = money - nextAfk.Price
+                local done = false
+                local mySt = getMyAfkStation()
+                local sign = mySt and mySt:FindFirstChild("Sign")
+                local screen = sign and sign:FindFirstChild("Screen")
+                local prompt = screen and screen:FindFirstChild("PadPrompt")
+                if prompt and prompt.Enabled then
+                    done = triggerPrompt(prompt)
+                end
+                if not done and Config.AllowRemoteAfkUpgrade and Remotes.AfkUpgrade then
+                    pcall(function() Remotes.AfkUpgrade:FireServer() end)
+                end
+                Stats.afkBuys = Stats.afkBuys + 1
+                setStatus("อัปเกรด AFK -> " .. tostring(nextAfk.Name))
+            end
+        elseif now - FarmLoop.LastAfkBuyAt > 5 then
+            FarmLoop.LastAfkBuyAt = now
+            local done = false
+            local mySt = getMyAfkStation()
+            local sign = mySt and mySt:FindFirstChild("Sign")
+            local screen = sign and sign:FindFirstChild("Screen")
+            local prompt = screen and screen:FindFirstChild("PadPrompt")
+            if prompt and prompt.Enabled then
+                done = triggerPrompt(prompt)
+            end
+            if not done and Config.AllowRemoteAfkUpgrade and Remotes.AfkUpgrade then
+                pcall(function() Remotes.AfkUpgrade:FireServer() end)
+            end
+        end
+    end
+
+    if State.AutoFarmUpgrade and Remotes.FarmUpgrade and Modules.Farm and type(Modules.Farm.Prices) == "table" then
+        local farmLevel = tonumber(LocalPlayer:GetAttribute("FarmLevel")) or 1
+        local farmPrice = Modules.Farm.Prices[farmLevel + 1]
+        if farmPrice and money >= farmPrice and now - FarmLoop.LastFarmBuyAt > 2 then
+            FarmLoop.LastFarmBuyAt = now
+            money = money - farmPrice
+            pcall(function() Remotes.FarmUpgrade:FireServer() end)
+            Stats.farmBuys = Stats.farmBuys + 1
+            setStatus("อัปเกรดฟาร์ม -> Lv." .. tostring(farmLevel + 1))
+        end
+    end
+
+    return money
+end
+
+-- ==================================================================
+-- [9] ระบบยิงสัตว์ 2 โหมด: โหมด 1 (v5 สลับยิง-AFK) / โหมด 2 (SFA ยิงต่อเนื่อง)
+-- ==================================================================
+local function getLuckySnipeFlag()
+    if not State.UseLuckySnipe then return false end
+    local LS = Modules.LuckySnipe
+    if LS and type(LS.owned) == "function" and type(LS.isOn) == "function" then
+        local okO, owned = pcall(LS.owned, LocalPlayer)
+        if okO and tonumber(owned) and owned > 0 then
+            local okOn, isOn = pcall(LS.isOn, LocalPlayer)
+            return okOn and isOn == true
+        end
+    end
+    return false
+end
+
+local function sendHerdWatchIfNeeded(now)
+    if not Config.ContinuousAutoWatch or not Remotes.HerdWatch then return end
+    if now - FarmLoop.LastWatchTime < 2.5 then return end
+    FarmLoop.LastWatchTime = now
+    local reach = tonumber(LocalPlayer:GetAttribute("ReachStage")) or 1
+    if reach < 1 then reach = 1 end
+    local stages = {}
+    for s = reach, math.max(1, reach - 5), -1 do
+        table.insert(stages, s)
+    end
+    pcall(function() Remotes.HerdWatch:FireServer(stages) end)
+end
+
+-- โหมด 1: สลับยิง–AFK อัตโนมัติ (แกนหลักจาก autofarm.lua.txt)
+local function stepFarmLoopMode(now, hrp, afkLevel)
+    local edge = nil
+    if Modules.ScopeReach and type(Modules.ScopeReach.zoomOf) == "function" and type(Modules.ScopeReach.edge) == "function" then
+        local okZ, zoom = pcall(Modules.ScopeReach.zoomOf, LocalPlayer)
+        if okZ and zoom then
+            local okE, e = pcall(Modules.ScopeReach.edge, zoom)
+            if okE then edge = tonumber(e) end
+        end
+    end
+
+    local targets = {}
+    Stats.zoneName = nil
+    Stats.targetName = nil
+    Stats.targetCash = 0
+
+    local filterLower = string.lower(Config.SnipeTargetName or "")
+    local hv = workspace:FindFirstChild("HerdView")
+
+    if State.AutoFarm and hv then
+        local activeStage = tonumber(LocalPlayer:GetAttribute("ReachStage")) or 0
+        if activeStage <= 0 and edge and Modules.ScopeReach and type(Modules.ScopeReach.stageAt) == "function" then
+            local okStage, _, idx = pcall(Modules.ScopeReach.stageAt, edge)
+            if okStage then activeStage = tonumber(idx) or 0 end
+        end
+
+        if activeStage > 0 then
+            local zName = StageNameByIndex[activeStage]
+            if not zName and Modules.ScopeReach and type(Modules.ScopeReach.stageName) == "function" then
+                local okN, sName = pcall(Modules.ScopeReach.stageName, activeStage)
+                if okN and type(sName) == "string" then zName = sName end
+            end
+            Stats.zoneName = zName or ("Stage " .. tostring(activeStage))
+
+            local limit = edge and (edge - Config.RangeMargin) or math.huge
+            for _, m in ipairs(hv:GetChildren()) do
+                if m:IsA("Model") then
+                    local id = m:GetAttribute("HerdId")
+                    if type(id) == "number" then
+                        local okP, cf = pcall(function() return m:GetPivot() end)
+                        local pz = (okP and cf) and cf.Position.Z or nil
+                        if pz and math.abs(pz) < 50000 and pz < limit then
+                            local name = tostring(m:GetAttribute("Creature") or m.Name)
+                            local passName = (filterLower == "") or (string.find(string.lower(name), filterLower, 1, true) ~= nil)
+                            if passName and stageIndexFor(name, pz) == activeStage then
+                                local stud = tonumber(m:GetAttribute("Stud")) or 0
+                                table.insert(targets, {
+                                    id = id,
+                                    z = pz,
+                                    stud = stud,
+                                    name = name,
+                                    cash = cashOf(name),
+                                    stage = activeStage,
+                                })
+                            end
+                        end
+                    end
+                end
+            end
+
+            table.sort(targets, function(a, b)
+                if a.cash ~= b.cash then return a.cash > b.cash end
+                if a.stud ~= b.stud then return a.stud > b.stud end
+                if a.z ~= b.z then return a.z < b.z end
+                return a.id < b.id
+            end)
+
+            if targets[1] then
+                Stats.targetName = targets[1].name
+                Stats.targetCash = targets[1].cash
+            end
+        end
+    end
+
+    local remaining = FarmLoop.LockUntil - now
+    if State.AutoFarm and remaining > Config.LineLead then
+        Stats.mode = "cooldown"
+        if State.AutoAfkTrain and afkLevel >= 1 and remaining > 1.5 then
+            trainAtPreferredStation(hrp, now)
+        end
+    elseif State.AutoFarm and #targets > 0 then
+        Stats.mode = "hunt"
+        local p = hrp.Position
+        local line = Config.LinePos
+        local onLine = math.abs(p.Z - line.Z) <= 3.5 and math.abs(p.X) <= 39 and p.Y > -2 and p.Y < 12
+        local training = LocalPlayer:GetAttribute("AfkTraining") == true
+
+        if not onLine or FarmLoop.NeedLineRepos or training then
+            FarmLoop.NeedLineRepos = false
+            leaveAfkIfNeeded(now, hrp)
+            teleportPos(line, 0)
+            FarmLoop.LineReadyAt = now + Config.LineReady
+            setStatus("วาร์ปไปเส้นยิง...")
+        elseif now >= FarmLoop.LineReadyAt and now >= FarmLoop.LockUntil and now >= FarmLoop.LastShotAt + Config.LoopShootGap then
+            if Remotes.HerdShoot then
+                local snipeFlag = getLuckySnipeFlag()
+                for _, t in ipairs(targets) do
+                    local bl = FarmLoop.BlockedUntil[t.id]
+                    if not FarmLoop.PendingShots[t.id] and (not bl or bl < now) then
+                        FarmLoop.PendingShots[t.id] = now
+                        FarmLoop.LastShotAt = now
+                        FarmLoop.ShotCounter = FarmLoop.ShotCounter + 1
+                        Stats.targetName = t.name
+                        Stats.targetCash = t.cash
+                        pcall(function() Remotes.HerdShoot:FireServer(t.id, snipeFlag, FarmLoop.ShotCounter) end)
+                        Stats.shots = Stats.shots + 1
+                        setStatus(string.format("ยิง (v5): %s ($%s)", t.name, formatNumber(t.cash)))
+                        break
+                    end
+                end
+            else
+                setStatus("ไม่พบ Remote HerdShoot")
+            end
+        end
+    else
+        if State.AutoAfkTrain then
+            Stats.mode = "train"
+            if afkLevel >= 1 or (Config.PreferAdminAfk and workspace:FindFirstChild("AdminAfkStation")) then
+                trainAtPreferredStation(hrp, now)
+            end
+        else
+            Stats.mode = "idle"
+        end
+    end
+end
+
+-- โหมด 2: ยิงต่อเนื่องไม่ตัดซูม (แบบ SFA Hub)
+local function stepFarmContinuousMode(now, hrp, afkLevel)
+    if not State.AutoFarm then
+        if State.AutoAfkTrain then
+            Stats.mode = "train"
+            if afkLevel >= 1 or (Config.PreferAdminAfk and workspace:FindFirstChild("AdminAfkStation")) then
+                trainAtPreferredStation(hrp, now)
+            end
+        else
+            Stats.mode = "idle"
+        end
+        return
+    end
+
+    Stats.mode = "snipe"
+    sendHerdWatchIfNeeded(now)
+
+    local delaySec = math.max(0.2, tonumber(Config.ContinuousDelay) or 0.65)
+    if now - FarmLoop.LastShotAt < delaySec then return end
+
+    local hv = workspace:FindFirstChild("HerdView")
+    if not hv or not Remotes.HerdShoot then
+        setStatus(Remotes.HerdShoot and "กำลังรอสัตว์ใน HerdView..." or "ไม่พบ Remote HerdShoot")
+        return
+    end
+
+    local reach = tonumber(LocalPlayer:GetAttribute("ReachStage")) or 1
+    if reach < 1 then reach = 1 end
+    Stats.zoneName = StageNameByIndex[reach] or ("Stage " .. tostring(reach))
+
+    local filterLower = string.lower(Config.SnipeTargetName or "")
+    local bestModel, bestId, bestPos, bestStage, bestCash = nil, nil, nil, -1, -1
+    local bestAbsX = math.huge
+
+    for _, model in ipairs(hv:GetChildren()) do
+        if model:IsA("Model") then
+            local herdId = model:GetAttribute("HerdId")
+            if type(herdId) == "number" then
+                local lastT = RecentShot[herdId]
+                if not lastT or (now - lastT) >= 1.5 then
+                    local pos = getAnimalTargetPos(model)
+                    if pos and math.abs(pos.Z) < 50000 then
+                        local name = tostring(model:GetAttribute("Creature") or model.Name)
+                        local meta = HerdMeta[herdId]
+                        local stageNum = meta and meta.Stage or stageIndexFor(name, pos.Z)
+                        if type(stageNum) ~= "number" or stageNum <= 0 then stageNum = 1 end
+
+                        local passReach = (not Config.ContinuousOnlyReachable) or (stageNum <= reach)
+                        local passName = (filterLower == "") or (string.find(string.lower(name), filterLower, 1, true) ~= nil)
+
+                        if passReach and passName then
+                            local cash = cashOf(name)
+                            local absX = math.abs(pos.X)
+                            local better = false
+                            if stageNum > bestStage then
+                                better = true
+                            elseif stageNum == bestStage then
+                                if cash > bestCash then
+                                    better = true
+                                elseif cash == bestCash and absX < bestAbsX then
+                                    better = true
+                                end
+                            end
+                            if better then
+                                bestModel = model
+                                bestId = herdId
+                                bestPos = pos
+                                bestStage = stageNum
+                                bestCash = cash
+                                bestAbsX = absX
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if bestModel and bestId and bestPos then
+        FarmLoop.LastShotAt = now
+        FarmLoop.ShotCounter = FarmLoop.ShotCounter + 1
+        RecentShot[bestId] = now
+        local name = tostring(bestModel:GetAttribute("Creature") or bestModel.Name)
+        Stats.targetName = name
+        Stats.targetCash = bestCash
+
+        if Config.ContinuousSendShotFx and Remotes.ShotFx then
+            pcall(function() Remotes.ShotFx:FireServer(bestPos) end)
+        end
+        pcall(function()
+            Remotes.HerdShoot:FireServer(bestId, Config.ContinuousSnipeFlag == true, FarmLoop.ShotCounter)
+        end)
+        Stats.shots = Stats.shots + 1
+        setStatus(string.format("ยิงต่อเนื่อง: %s (S%d | #%d)", name, bestStage, FarmLoop.ShotCounter))
+    else
+        setStatus("กำลังหาเป้าหมายใน HerdView...")
+    end
+end
+
+-- ลูปหลักควบคุมฟาร์ม / อัปเกรด / ปืน / พาส / Trail
+task.spawn(function()
+    while Alive do
+        local ok, err = pcall(function()
+            local now = os.clock()
+            for id, t in pairs(FarmLoop.PendingShots) do
+                if now - t > 4 then
+                    FarmLoop.PendingShots[id] = nil
+                end
+            end
+
+            if State.AutoFreeChest and not FarmLoop.FreeChestTried and now - FarmLoop.StartedAt > 2 then
+                FarmLoop.FreeChestTried = true
+                if Remotes.FreeChestClaim and LocalPlayer:GetAttribute("FreeChestClaimed") ~= true then
+                    pcall(function() Remotes.FreeChestClaim:FireServer() end)
+                    setStatus("ส่งคำสั่งรับกล่องฟรีแล้ว")
+                end
+            end
+
+            stepPassClaims(now)
+            stepTrails(now)
+
+            local money = tonumber(LocalPlayer:GetAttribute("Money")) or 0
+            local afkLevel = getAfkLevel()
+            money = stepUpgrades(now, money, afkLevel)
+
+            if State.AutoEquipBest and (FarmLoop.EquipQueued or now - FarmLoop.LastAutoEquipAt > (tonumber(Config.AutoEquipEvery) or 20)) then
+                FarmLoop.EquipQueued = false
+                equipBestPets(now)
+            end
+
+            local hrp = getRoot()
+            if not hrp then return end
+
+            if stepGunShop(now, hrp, money) then
+                return
+            end
+
+            if Config.SnipeMode == "continuous" then
+                stepFarmContinuousMode(now, hrp, afkLevel)
+            else
+                stepFarmLoopMode(now, hrp, afkLevel)
+            end
+        end)
+        if not ok then
+            warn("[SFA Hub v3] Tick error:", err)
+            task.wait(0.5)
+        end
+        task.wait(0.08)
+    end
+end)
+
+-- ==================================================================
+-- [10] ลูป Auto กดปุ่ม x2 Tap Boost (ผ่าน GUI โดยไม่ยิง Remote) & Anti-AFK
+-- ==================================================================
+local ClickedTaps = setmetatable({}, { __mode = "k" })
+
+task.spawn(function()
+    while Alive do
+        if State.AutoAfkTap then
+            local pgui = LocalPlayer:FindFirstChild("PlayerGui")
+            local afkGui = pgui and pgui:FindFirstChild("AfkStation")
+            if afkGui and afkGui.Enabled then
+                for _, child in ipairs(afkGui:GetChildren()) do
+                    if child.Name == "Tap" and not ClickedTaps[child] then
+                        local btn = child:FindFirstChild("Button")
+                        if btn and btn:IsA("GuiButton") and btn.Active then
+                            ClickedTaps[child] = true
+                            task.delay(0.12, function()
+                                if Alive and State.AutoAfkTap and btn.Parent then
+                                    if clickGuiButton(btn) then
+                                        setStatus("กดปุ่ม x2 AFK Boost แล้ว")
+                                    end
+                                end
+                            end)
+                        end
+                    end
+                end
+            end
+            task.wait(0.2)
+        else
+            task.wait(0.4)
+        end
+    end
+end)
+
+trackConn(LocalPlayer.Idled:Connect(function()
+    if Alive and State.AntiAfk then
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new(0, 0))
+        end)
+    end
+end))
+
+-- ==================================================================
+-- [11] ระบบ ESP สัตว์ใน Workspace.HerdView (ไม่ใช้ Remote)
+-- ==================================================================
+local EspFolder = Instance.new("Folder")
+EspFolder.Name = "SFA_ESP_Folder"
+if not pcall(function() EspFolder.Parent = CoreGui end) then
+    EspFolder.Parent = LocalPlayer:WaitForChild("PlayerGui", 10)
+end
+
+local EspEntries = {}
+
+local function removeEspFor(model)
+    local entry = EspEntries[model]
+    if not entry then return end
+    if entry.hl then pcall(function() entry.hl:Destroy() end) end
+    if entry.bb then pcall(function() entry.bb:Destroy() end) end
+    EspEntries[model] = nil
+end
+
+local function clearAllEsp()
+    for model in pairs(EspEntries) do
+        removeEspFor(model)
+    end
+end
+
+local function updateEsp()
+    if not State.EspAnimals then
+        if next(EspEntries) ~= nil then clearAllEsp() end
+        return
+    end
+
+    local herdView = workspace:FindFirstChild("HerdView")
+    if not herdView then
+        clearAllEsp()
+        return
+    end
+
+    local root = getRoot()
+    local rootPos = root and root.Position or (workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position) or Vector3.zero
+    local reach = tonumber(LocalPlayer:GetAttribute("ReachStage")) or 1
+    if reach < 1 then reach = 1 end
+    local filterLower = string.lower(Config.EspFilterName or "")
+
+    local seen = {}
+    for _, model in ipairs(herdView:GetChildren()) do
+        if model:IsA("Model") then
+            local pos, part = getAnimalTargetPos(model)
+            if pos and math.abs(pos.Z) < 50000 then
+                local dist = (pos - rootPos).Magnitude
+                local name = tostring(model:GetAttribute("Creature") or model.Name)
+                local herdId = model:GetAttribute("HerdId")
+                local meta = herdId and HerdMeta[herdId] or nil
+                local stageNum = meta and meta.Stage or stageIndexFor(name, pos.Z)
+                if type(stageNum) ~= "number" then stageNum = 0 end
+
+                local passReach = (not Config.EspOnlyReachable) or (stageNum > 0 and stageNum <= reach)
+                local passDist = dist <= (tonumber(Config.EspMaxDistance) or 2000)
+                local passName = (filterLower == "") or (string.find(string.lower(name), filterLower, 1, true) ~= nil)
+
+                if passReach and passDist and passName then
+                    seen[model] = true
+                    local entry = EspEntries[model]
+                    if not entry then
+                        local hl = Instance.new("Highlight")
+                        hl.Name = "SFA_HL"
+                        hl.Adornee = model
+                        hl.OutlineColor = Color3.new(1, 1, 1)
+                        hl.FillTransparency = 0.65
+                        hl.OutlineTransparency = 0
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.Parent = EspFolder
+
+                        local adorneePart = part or model:FindFirstChild("Head") or model:FindFirstChild("Body") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+                        local bb, lbl = nil, nil
+                        if adorneePart then
+                            bb = Instance.new("BillboardGui")
+                            bb.Name = "SFA_Tag"
+                            bb.Adornee = adorneePart
+                            bb.AlwaysOnTop = true
+                            bb.Size = UDim2.fromOffset(155, 32)
+                            bb.StudsOffset = Vector3.new(0, 3.5, 0)
+                            bb.Parent = EspFolder
+
+                            lbl = Instance.new("TextLabel")
+                            lbl.BackgroundTransparency = 0.35
+                            lbl.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+                            lbl.Size = UDim2.fromScale(1, 1)
+                            lbl.Font = Enum.Font.GothamBold
+                            lbl.TextSize = 11
+                            lbl.TextColor3 = Color3.fromRGB(255, 240, 140)
+                            lbl.TextStrokeTransparency = 0.2
+                            lbl.Parent = bb
+                            Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)
+                        end
+                        entry = { hl = hl, bb = bb, label = lbl }
+                        EspEntries[model] = entry
+                    end
+
+                    if entry.label then
+                        local cash = cashOf(name)
+                        local cashStr = cash > 0 and (" $" .. formatNumber(cash)) or ""
+                        entry.label.Text = string.format("%s [S%d]%s %dm", name, stageNum, cashStr, math.floor(dist))
+                    end
+                    if entry.hl then
+                        entry.hl.FillColor = (stageNum == reach) and Color3.fromRGB(80, 255, 130) or Color3.fromRGB(255, 200, 50)
+                    end
+                end
+            end
+        end
+    end
+
+    for model in pairs(EspEntries) do
+        if not seen[model] or not model.Parent then
+            removeEspFor(model)
+        end
+    end
+end
+
+task.spawn(function()
+    while Alive do
+        if State.EspAnimals then
+            pcall(updateEsp)
+            task.wait(0.25)
+        else
+            if next(EspEntries) ~= nil then clearAllEsp() end
+            task.wait(0.4)
+        end
+    end
+end)
+
+-- ==================================================================
+-- [12] ระบบเสริมการเคลื่อนที่ (Noclip / FastRun / HighJump / InfJump / Fly / Float)
+-- ==================================================================
+local function restoreNoclip()
+    for part, orig in pairs(SavedCollide) do
+        if part and part.Parent and part:IsA("BasePart") then
+            part.CanCollide = orig
+        end
+    end
+    table.clear(SavedCollide)
+end
+
+local function applySpeedAndJump()
+    local hum = getHumanoid()
+    if not hum then return end
+    hum.WalkSpeed = State.FastRun and (tonumber(Config.WalkSpeedValue) or 50) or Defaults.WalkSpeed
+    if State.HighJump then
+        hum.UseJumpPower = true
+        hum.JumpPower = tonumber(Config.JumpPowerValue) or 90
+    else
+        hum.UseJumpPower = Defaults.UseJumpPower
+        hum.JumpPower = Defaults.JumpPower
+        hum.JumpHeight = Defaults.JumpHeight
+    end
+end
+
+local function stopFly()
+    if Move.FlyVel then pcall(function() Move.FlyVel:Destroy() end) Move.FlyVel = nil end
+    if Move.FlyGyro then pcall(function() Move.FlyGyro:Destroy() end) Move.FlyGyro = nil end
+    Move.FlyVertical = 0
+    local hum = getHumanoid()
+    if hum then hum.PlatformStand = false end
+end
+
+local function startFly()
+    stopFly()
+    local root, hum = getRoot(), getHumanoid()
+    if not root or not hum then return end
+
+    Move.FlyVel = Instance.new("BodyVelocity")
+    Move.FlyVel.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    Move.FlyVel.Velocity = Vector3.zero
+    Move.FlyVel.Parent = root
+
+    Move.FlyGyro = Instance.new("BodyGyro")
+    Move.FlyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    Move.FlyGyro.P = 1e4
+    Move.FlyGyro.CFrame = root.CFrame
+    Move.FlyGyro.Parent = root
+
+    hum.PlatformStand = true
+end
+
+local function stopFloat()
+    if Move.FloatPart then pcall(function() Move.FloatPart:Destroy() end) Move.FloatPart = nil end
+    Move.FloatTargetY = nil
+end
+
+local function startFloat()
+    stopFloat()
+    local root, hum = getRoot(), getHumanoid()
+    if not root or not hum then return end
+
+    local hip = (hum.HipHeight or 2) + (root.Size.Y * 0.5)
+    Move.FloatTargetY = root.Position.Y - hip - 0.5
+
+    local p = Instance.new("Part")
+    p.Name = "SFA_FloatPad"
+    p.Anchored = true
+    p.CanCollide = true
+    p.Transparency = 1
+    p.Size = Vector3.new(8, 1, 8)
+    p.Position = Vector3.new(root.Position.X, Move.FloatTargetY, root.Position.Z)
+    p.Parent = workspace
+    Move.FloatPart = p
+end
+
+trackConn(RunService.Stepped:Connect(function()
+    if not Alive or not State.Noclip then return end
+    local char = getChar()
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if SavedCollide[part] == nil then
+                SavedCollide[part] = part.CanCollide
+            end
+            part.CanCollide = false
+        end
+    end
+end))
+
+trackConn(RunService.RenderStepped:Connect(function()
+    if not Alive then return end
+    local hum, root = getHumanoid(), getRoot()
+
+    if hum then
+        if State.FastRun then
+            local targetSpd = tonumber(Config.WalkSpeedValue) or 50
+            if hum.WalkSpeed ~= targetSpd then hum.WalkSpeed = targetSpd end
+        end
+        if State.HighJump then
+            local targetJp = tonumber(Config.JumpPowerValue) or 90
+            if not hum.UseJumpPower then hum.UseJumpPower = true end
+            if hum.JumpPower ~= targetJp then hum.JumpPower = targetJp end
+        end
+    end
+
+    if State.Fly and root and hum then
+        if not Move.FlyVel or not Move.FlyVel.Parent then startFly() end
+        local cam = workspace.CurrentCamera
+        if cam and Move.FlyVel and Move.FlyGyro then
+            local moveDir = hum.MoveDirection
+            local vertical = Move.FlyVertical
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then vertical = vertical + 1 end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then vertical = vertical - 1 end
+
+            local camCF = cam.CFrame
+            local finalVec = Vector3.zero
+            if moveDir.Magnitude > 0.05 then
+                local flatLook = Vector3.new(camCF.LookVector.X, 0, camCF.LookVector.Z)
+                local flatRight = Vector3.new(camCF.RightVector.X, 0, camCF.RightVector.Z)
+                if flatLook.Magnitude > 0.01 then flatLook = flatLook.Unit end
+                if flatRight.Magnitude > 0.01 then flatRight = flatRight.Unit end
+                finalVec = (camCF.LookVector * moveDir:Dot(flatLook)) + (camCF.RightVector * moveDir:Dot(flatRight))
+            end
+            finalVec = finalVec + Vector3.new(0, vertical, 0)
+            if finalVec.Magnitude > 1 then finalVec = finalVec.Unit end
+            Move.FlyVel.Velocity = finalVec * (tonumber(Config.FlySpeedValue) or 70)
+            Move.FlyGyro.CFrame = camCF
+        end
+    end
+
+    if State.Float and root then
+        if not Move.FloatPart or not Move.FloatPart.Parent then startFloat() end
+        if Move.FloatPart and Move.FloatTargetY then
+            Move.FloatPart.CFrame = CFrame.new(root.Position.X, Move.FloatTargetY, root.Position.Z)
+        end
+    end
+end))
+
+trackConn(UserInputService.JumpRequest:Connect(function()
+    if Alive and State.InfJump then
+        local hum = getHumanoid()
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end))
+
+if LocalPlayer.Character then
+    local hum = getHumanoid()
+    if hum then saveHumanoidDefaults(hum) end
+end
+
+trackConn(LocalPlayer.CharacterAdded:Connect(function(char)
+    task.wait(0.4)
+    if not Alive then return end
+    local hum = char:WaitForChild("Humanoid", 5)
+    if hum then
+        saveHumanoidDefaults(hum)
+        applySpeedAndJump()
+    end
+    table.clear(SavedCollide)
+    if State.Fly then startFly() end
+    if State.Float then startFloat() end
+end))
+
+-- ==================================================================
+-- [13] หน้าต่าง UI ทรง SFA Hub (3 แท็บภาษาไทย รองรับมือถือและ PC)
+-- ==================================================================
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "SFA_AllInOne_Hub"
+Gui.ResetOnSpawn = false
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+if not pcall(function() Gui.Parent = CoreGui end) then
+    Gui.Parent = LocalPlayer:WaitForChild("PlayerGui", 10)
+end
+
+local function makeDraggable(handle, target)
+    local dragging, dragStart, startPos = false, nil, nil
+    trackConn(handle.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragging, dragStart, startPos = true, inp.Position, target.Position
+        end
+    end))
+    local function onMove(inp)
+        if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+            local delta = inp.Position - dragStart
+            target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end
+    trackConn(UserInputService.InputChanged:Connect(onMove))
+    trackConn(UserInputService.TouchMoved:Connect(onMove))
+    trackConn(UserInputService.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end))
+end
+
+-- ==================================================================
+-- [15] ฟังก์ชันปิดสคริปและคืนค่าทั้งหมดให้สะอาด
+-- ==================================================================
+local function cleanupAll()
+    Alive = false
+    for k in pairs(State) do
+        State[k] = false
+    end
+    stopFly()
+    stopFloat()
+    restoreNoclip()
+    applySpeedAndJump()
+    clearAllEsp()
+
+    for _, conn in ipairs(Connections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    table.clear(Connections)
+
+    if EspFolder then pcall(function() EspFolder:Destroy() end) end
+    if Gui then pcall(function() Gui:Destroy() end) end
+    env._SFA_AllInOne_Cleanup = nil
+end
+
+env._SFA_AllInOne_Cleanup = cleanupAll
+
+-- สร้างหน้าต่างหลัก (แยกฟังก์ชันเพื่อให้จำนวน local ไม่เกินลิมิต 200 ของ Luau)
+local function buildMainUI()
+    -- ปุ่มลอยเปิด/พับหน้าต่าง
+    local OpenBtn = Instance.new("TextButton")
+    OpenBtn.Name = "ToggleHub"
+    OpenBtn.Size = UDim2.fromOffset(92, 34)
+    OpenBtn.Position = UDim2.new(0, 12, 0.5, -17)
+    OpenBtn.BackgroundColor3 = Color3.fromRGB(30, 125, 220)
+    OpenBtn.TextColor3 = Color3.new(1, 1, 1)
+    OpenBtn.Font = Enum.Font.GothamBold
+    OpenBtn.TextSize = 13
+    OpenBtn.Text = "SFA Hub"
+    OpenBtn.Parent = Gui
+    Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(0, 8)
+    local openStroke = Instance.new("UIStroke", OpenBtn)
+    openStroke.Color = Color3.new(1, 1, 1)
+    openStroke.Thickness = 1.5
+
+    -- ปุ่มขึ้น/ลง (แสดงเฉพาะตอนเปิด Fly หรือ Float)
+    local UpDownFrame = Instance.new("Frame")
+    UpDownFrame.Name = "VerticalControls"
+    UpDownFrame.Size = UDim2.fromOffset(58, 108)
+    UpDownFrame.Position = UDim2.new(1, -72, 0.5, -54)
+    UpDownFrame.BackgroundTransparency = 1
+    UpDownFrame.Visible = false
+    UpDownFrame.Parent = Gui
+
+    local function makeVBtn(text, yPos)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.fromOffset(54, 46)
+        b.Position = UDim2.fromOffset(0, yPos)
+        b.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+        b.BackgroundTransparency = 0.2
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 14
+        b.Text = text
+        b.Parent = UpDownFrame
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+        local st = Instance.new("UIStroke", b)
+        st.Color = Color3.fromRGB(90, 170, 255)
+        st.Thickness = 1.5
+        return b
+    end
+
+    local UpBtn = makeVBtn("ขึ้น ▲", 0)
+    local DownBtn = makeVBtn("ลง ▼", 56)
+
+    local function refreshUpDownVisibility()
+        UpDownFrame.Visible = State.Fly or State.Float
+    end
+
+    trackConn(UpBtn.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            if State.Fly then Move.FlyVertical = 1 end
+            if State.Float and Move.FloatTargetY then
+                Move.FloatTargetY = Move.FloatTargetY + Config.FloatStepY
+                local root = getRoot()
+                if root then root.CFrame = root.CFrame + Vector3.new(0, Config.FloatStepY, 0) end
+            end
+        end
+    end))
+    trackConn(UpBtn.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            if Move.FlyVertical == 1 then Move.FlyVertical = 0 end
+        end
+    end))
+    trackConn(DownBtn.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            if State.Fly then Move.FlyVertical = -1 end
+            if State.Float and Move.FloatTargetY then
+                Move.FloatTargetY = Move.FloatTargetY - Config.FloatStepY
+            end
+        end
+    end))
+    trackConn(DownBtn.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            if Move.FlyVertical == -1 then Move.FlyVertical = 0 end
+        end
+    end))
+
+    -- หน้าต่างหลัก
+    local Main = Instance.new("Frame")
+    Main.Name = "Main"
+    Main.Size = UDim2.fromOffset(336, 412)
+    Main.Position = UDim2.new(0.5, -168, 0.5, -206)
+    Main.BackgroundColor3 = Color3.fromRGB(20, 23, 31)
+    Main.BorderSizePixel = 0
+    Main.Parent = Gui
+    Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+    local mainStroke = Instance.new("UIStroke", Main)
+    mainStroke.Color = Color3.fromRGB(70, 120, 210)
+    mainStroke.Thickness = 2
+
+    local Header = Instance.new("Frame")
+    Header.Size = UDim2.new(1, 0, 0, 38)
+    Header.BackgroundColor3 = Color3.fromRGB(28, 33, 46)
+    Header.BorderSizePixel = 0
+    Header.Parent = Main
+    Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 12)
+
+    local TitleLbl = Instance.new("TextLabel")
+    TitleLbl.Size = UDim2.new(1, -90, 1, 0)
+    TitleLbl.Position = UDim2.fromOffset(12, 0)
+    TitleLbl.BackgroundTransparency = 1
+    TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+    TitleLbl.Font = Enum.Font.GothamBold
+    TitleLbl.TextSize = 14
+    TitleLbl.TextColor3 = Color3.new(1, 1, 1)
+    TitleLbl.Text = "Snipe For Animals Hub v3.1"
+    TitleLbl.Parent = Header
+
+    local function makeHeadBtn(txt, xOff, col)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.fromOffset(32, 26)
+        b.Position = UDim2.new(1, xOff, 0.5, -13)
+        b.BackgroundColor3 = col
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 14
+        b.Text = txt
+        b.Parent = Header
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        return b
+    end
+
+    local MinBtn = makeHeadBtn("-", -72, Color3.fromRGB(60, 68, 86))
+    local KillBtn = makeHeadBtn("X", -36, Color3.fromRGB(190, 45, 50))
+
+
+
+    makeDraggable(Header, Main)
+    makeDraggable(OpenBtn, OpenBtn)
+
+    trackConn(OpenBtn.Activated:Connect(function() Main.Visible = not Main.Visible end))
+    trackConn(MinBtn.Activated:Connect(function() Main.Visible = false end))
+    trackConn(KillBtn.Activated:Connect(cleanupAll))
+
+    -- แถบแท็บ
+    local TabBar = Instance.new("Frame")
+    TabBar.Size = UDim2.new(1, -16, 0, 32)
+    TabBar.Position = UDim2.fromOffset(8, 44)
+    TabBar.BackgroundTransparency = 1
+    TabBar.Parent = Main
+    local tabLayout = Instance.new("UIListLayout", TabBar)
+    tabLayout.FillDirection = Enum.FillDirection.Horizontal
+    tabLayout.Padding = UDim.new(0, 6)
+
+    local Pages, TabBtns = {}, {}
+    local function createPage(name)
+        local sc = Instance.new("ScrollingFrame")
+        sc.Name = "Page_" .. name
+        sc.Size = UDim2.new(1, -16, 1, -134)
+        sc.Position = UDim2.fromOffset(8, 82)
+        sc.BackgroundTransparency = 1
+        sc.BorderSizePixel = 0
+        sc.ScrollBarThickness = 5
+        sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+        sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        sc.Visible = false
+        sc.Parent = Main
+        local lay = Instance.new("UIListLayout", sc)
+        lay.Padding = UDim.new(0, 6)
+        lay.SortOrder = Enum.SortOrder.LayoutOrder
+        local pad = Instance.new("UIPadding", sc)
+        pad.PaddingBottom = UDim.new(0, 8)
+        pad.PaddingRight = UDim.new(0, 6)
+        Pages[name] = sc
+
+        local tb = Instance.new("TextButton")
+        tb.Size = UDim2.new(0.333, -4, 1, 0)
+        tb.BackgroundColor3 = Color3.fromRGB(36, 42, 56)
+        tb.TextColor3 = Color3.fromRGB(210, 215, 225)
+        tb.Font = Enum.Font.GothamBold
+        tb.TextSize = 13
+        tb.Text = name
+        tb.Parent = TabBar
+        Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 8)
+        TabBtns[name] = tb
+        return sc, tb
+    end
+
+    local PageFarm, BtnFarm = createPage("ฟาร์ม")
+    local PageWarp, BtnWarp = createPage("วาร์ป")
+    local PageAddon, BtnAddon = createPage("เสริม")
+
+    local function showTab(name)
+        for k, page in pairs(Pages) do
+            page.Visible = (k == name)
+            local tb = TabBtns[k]
+            if tb then
+                tb.BackgroundColor3 = (k == name) and Color3.fromRGB(38, 125, 225) or Color3.fromRGB(36, 42, 56)
+                tb.TextColor3 = (k == name) and Color3.new(1, 1, 1) or Color3.fromRGB(200, 205, 218)
+            end
+        end
+    end
+
+    trackConn(BtnFarm.Activated:Connect(function() showTab("ฟาร์ม") end))
+    trackConn(BtnWarp.Activated:Connect(function() showTab("วาร์ป") end))
+    trackConn(BtnAddon.Activated:Connect(function() showTab("เสริม") end))
+    showTab("ฟาร์ม")
+
+    -- กล่องสถานะด้านล่าง (2 บรรทัด: สถิติฟาร์ม + สถานะล่าสุด)
+    local StatusBox = Instance.new("Frame")
+    StatusBox.Size = UDim2.new(1, -16, 0, 42)
+    StatusBox.Position = UDim2.new(0, 8, 1, -46)
+    StatusBox.BackgroundColor3 = Color3.fromRGB(15, 17, 24)
+    StatusBox.BorderSizePixel = 0
+    StatusBox.Parent = Main
+    Instance.new("UICorner", StatusBox).CornerRadius = UDim.new(0, 6)
+
+    local StatusTopLbl = Instance.new("TextLabel")
+    StatusTopLbl.Size = UDim2.new(1, -10, 0, 18)
+    StatusTopLbl.Position = UDim2.fromOffset(5, 3)
+    StatusTopLbl.BackgroundTransparency = 1
+    StatusTopLbl.TextXAlignment = Enum.TextXAlignment.Left
+    StatusTopLbl.TextColor3 = Color3.fromRGB(255, 225, 125)
+    StatusTopLbl.Font = Enum.Font.GothamBold
+    StatusTopLbl.TextSize = 10
+    StatusTopLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    StatusTopLbl.Text = "S? | เงิน: 0 | ยิง: 0 จับ: 0"
+    StatusTopLbl.Parent = StatusBox
+
+    local StatusLbl = Instance.new("TextLabel")
+    StatusLbl.Size = UDim2.new(1, -10, 0, 18)
+    StatusLbl.Position = UDim2.fromOffset(5, 21)
+    StatusLbl.BackgroundTransparency = 1
+    StatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+    StatusLbl.TextColor3 = Color3.fromRGB(165, 220, 255)
+    StatusLbl.Font = Enum.Font.Gotham
+    StatusLbl.TextSize = 10.5
+    StatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    StatusLbl.Text = "สถานะ: พร้อมใช้งาน"
+    StatusLbl.Parent = StatusBox
+
+    -- ตัวช่วยสร้างแถวเมนูใน UI
+    local function addSection(parent, text)
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, 0, 0, 22)
+        lbl.BackgroundTransparency = 1
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Font = Enum.Font.GothamBold
+        lbl.TextSize = 12
+        lbl.TextColor3 = Color3.fromRGB(130, 185, 255)
+        lbl.Text = "▸ " .. text
+        lbl.Parent = parent
+    end
+
+    local function addToggle(parent, labelText, initial, callback)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 34)
+        btn.BackgroundColor3 = Color3.fromRGB(32, 36, 48)
+        btn.Text = ""
+        btn.AutoButtonColor = false
+        btn.Parent = parent
+        Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+        local txt = Instance.new("TextLabel")
+        txt.Size = UDim2.new(1, -72, 1, 0)
+        txt.Position = UDim2.fromOffset(10, 0)
+        txt.BackgroundTransparency = 1
+        txt.TextXAlignment = Enum.TextXAlignment.Left
+        txt.Font = Enum.Font.GothamSemibold
+        txt.TextSize = 12
+        txt.TextColor3 = Color3.fromRGB(235, 238, 245)
+        txt.Text = labelText
+        txt.Parent = btn
+
+        local pill = Instance.new("TextLabel")
+        pill.Size = UDim2.fromOffset(54, 22)
+        pill.Position = UDim2.new(1, -62, 0.5, -11)
+        pill.Font = Enum.Font.GothamBold
+        pill.TextSize = 11
+        pill.TextColor3 = Color3.new(1, 1, 1)
+        pill.Parent = btn
+        Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 6)
+
+        local value = initial == true
+        local function setVal(v)
+            value = v == true
+            pill.Text = value and "เปิด" or "ปิด"
+            pill.BackgroundColor3 = value and Color3.fromRGB(40, 170, 75) or Color3.fromRGB(95, 45, 50)
+        end
+        setVal(value)
+
+        trackConn(btn.Activated:Connect(function()
+            setVal(not value)
+            if callback then callback(value) end
+        end))
+        return setVal
+    end
+
+    local function addButton(parent, labelText, color, callback)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 32)
+        btn.BackgroundColor3 = color or Color3.fromRGB(42, 95, 175)
+        btn.TextColor3 = Color3.new(1, 1, 1)
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 12
+        btn.Text = labelText
+        btn.Parent = parent
+        Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+        trackConn(btn.Activated:Connect(function()
+            if callback then callback() end
+        end))
+        return btn
+    end
+
+    local function addNumberRow(parent, labelText, initial, step, minVal, maxVal, onChange)
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, 0, 0, 34)
+        row.BackgroundColor3 = Color3.fromRGB(32, 36, 48)
+        row.Parent = parent
+        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -116, 1, 0)
+        lbl.Position = UDim2.fromOffset(10, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Font = Enum.Font.GothamSemibold
+        lbl.TextSize = 12
+        lbl.TextColor3 = Color3.fromRGB(235, 238, 245)
+        lbl.Text = labelText
+        lbl.Parent = row
+
+        local function mkBtn(t, xOff)
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.fromOffset(32, 24)
+            b.Position = UDim2.new(1, xOff, 0.5, -12)
+            b.BackgroundColor3 = Color3.fromRGB(70, 76, 94)
+            b.TextColor3 = Color3.new(1, 1, 1)
+            b.Font = Enum.Font.GothamBold
+            b.TextSize = 14
+            b.Text = t
+            b.Parent = row
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+            return b
+        end
+
+        local minus = mkBtn("-", -108)
+        local plus = mkBtn("+", -38)
+
+        local valLbl = Instance.new("TextLabel")
+        valLbl.Size = UDim2.fromOffset(36, 24)
+        valLbl.Position = UDim2.new(1, -74, 0.5, -12)
+        valLbl.BackgroundTransparency = 1
+        valLbl.Font = Enum.Font.GothamBold
+        valLbl.TextSize = 12
+        valLbl.TextColor3 = Color3.fromRGB(255, 225, 110)
+        valLbl.Parent = row
+
+        local cur = initial
+        local function update(v)
+            cur = math.clamp(math.floor(v * 100 + 0.5) / 100, minVal, maxVal)
+            valLbl.Text = tostring(cur)
+            if onChange then onChange(cur) end
+        end
+        update(initial)
+
+        trackConn(minus.Activated:Connect(function() update(cur - step) end))
+        trackConn(plus.Activated:Connect(function() update(cur + step) end))
+    end
+
+    local function addTextRow(parent, placeholder, initial, onChange)
+        local box = Instance.new("TextBox")
+        box.Size = UDim2.new(1, 0, 0, 32)
+        box.BackgroundColor3 = Color3.fromRGB(26, 30, 40)
+        box.TextColor3 = Color3.new(1, 1, 1)
+        box.PlaceholderColor3 = Color3.fromRGB(130, 140, 160)
+        box.PlaceholderText = placeholder
+        box.Text = initial or ""
+        box.ClearTextOnFocus = false
+        box.Font = Enum.Font.Gotham
+        box.TextSize = 12
+        box.Parent = parent
+        Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+        trackConn(box.FocusLost:Connect(function()
+            if onChange then onChange(box.Text) end
+        end))
+        return box
+    end
+
+    -- ==================================================================
+    -- [14] ใส่เมนูลงทั้ง 3 แท็บ (ฟาร์ม / วาร์ป / เสริม)
+    -- ==================================================================
+    -- แท็บ 1: ฟาร์ม
+    addSection(PageFarm, "เลือกโหมดยิงและล่าสัตว์อัตโนมัติ")
+
+    local ModeBtn = nil
+    local function refreshModeButton()
+        if not ModeBtn then return end
+        if Config.SnipeMode == "continuous" then
+            ModeBtn.Text = "โหมดยิง: ยิงต่อเนื่องไม่ตัดซูม (SFA) [แตะสลับ]"
+            ModeBtn.BackgroundColor3 = Color3.fromRGB(165, 95, 35)
+        else
+            ModeBtn.Text = "โหมดยิง: สลับยิง–AFK อัตโนมัติ (v5) [แตะสลับ]"
+            ModeBtn.BackgroundColor3 = Color3.fromRGB(35, 115, 195)
+        end
+    end
+
+    ModeBtn = addButton(PageFarm, "", Color3.fromRGB(35, 115, 195), function()
+        if Config.SnipeMode == "loop" then
+            Config.SnipeMode = "continuous"
+            setStatus("สลับเป็นโหมด: ยิงต่อเนื่องไม่ตัดซูม (SFA)")
+        else
+            Config.SnipeMode = "loop"
+            FarmLoop.NeedLineRepos = true
+            setStatus("สลับเป็นโหมด: สลับยิง–AFK อัตโนมัติ (v5)")
+        end
+        refreshModeButton()
+    end)
+    refreshModeButton()
+
+    addToggle(PageFarm, "Auto ฟาร์มยิงสัตว์", State.AutoFarm, function(on)
+        State.AutoFarm = on
+        if on then
+            FarmLoop.NeedLineRepos = true
+            if Config.SnipeMode == "continuous" and Config.ContinuousTpScopeZone then
+                teleportPos(findTaggedPos("ScopeZone", Vector3.new(0, 0.5, 24)), 4)
+            end
+            setStatus("เปิด Auto ฟาร์มยิงสัตว์แล้ว")
+        else
+            setStatus("ปิด Auto ฟาร์มยิงสัตว์")
+        end
+    end)
+
+    addToggle(PageFarm, "ใช้ Lucky Snipe (ถ้ามีและเปิดอยู่)", State.UseLuckySnipe, function(on)
+        State.UseLuckySnipe = on
+    end)
+    addToggle(PageFarm, "ยิงเฉพาะด่านที่สโคปถึง (โหมดต่อเนื่อง)", Config.ContinuousOnlyReachable, function(on)
+        Config.ContinuousOnlyReachable = on
+    end)
+    addToggle(PageFarm, "วาร์ปจุดสโคปตอนเปิด (โหมดต่อเนื่อง)", Config.ContinuousTpScopeZone, function(on)
+        Config.ContinuousTpScopeZone = on
+    end)
+    addNumberRow(PageFarm, "ดีเลย์โหมดต่อเนื่อง (วิ)", Config.ContinuousDelay, 0.1, 0.25, 3, function(v)
+        Config.ContinuousDelay = v
+    end)
+    addTextRow(PageFarm, "กรองชื่อสัตว์ที่ยิง (ว่าง = ตัวเงินสูงสุด)", Config.SnipeTargetName, function(t)
+        Config.SnipeTargetName = t
+        setStatus(t ~= "" and ("กรองยิง: " .. t) or "ยิงสัตว์ดีที่สุดอัตโนมัติ")
+    end)
+
+    addSection(PageFarm, "AFK Station & ฝึกพลัง")
+    addToggle(PageFarm, "Auto วาร์ปฝึก AFK (ช่วงคูลดาวน์/ว่าง)", State.AutoAfkTrain, function(on)
+        State.AutoAfkTrain = on
+        setStatus(on and "เปิด Auto ฝึก AFK Station" or "ปิด Auto ฝึก AFK Station")
+    end)
+    addToggle(PageFarm, "ใช้ Admin AFK Station ก่อน (ถ้าเกิด)", Config.PreferAdminAfk, function(on)
+        Config.PreferAdminAfk = on
+    end)
+    addToggle(PageFarm, "Auto กดปุ่ม x2 Tap Boost (ผ่าน GUI)", State.AutoAfkTap, function(on)
+        State.AutoAfkTap = on
+        setStatus(on and "เปิด Auto กดปุ่ม x2 Tap" or "ปิด Auto กดปุ่ม x2 Tap")
+    end)
+
+    addSection(PageFarm, "อัปเกรดและร้านปืน (จาก v5)")
+    addToggle(PageFarm, "Auto อัปเกรดหุ่น AFK", State.AutoAfkUpgrade, function(on)
+        State.AutoAfkUpgrade = on
+    end)
+    addToggle(PageFarm, "Auto อัปเกรดฟาร์ม (FarmUpgrade)", State.AutoFarmUpgrade, function(on)
+        State.AutoFarmUpgrade = on
+    end)
+    addToggle(PageFarm, "Auto ซื้อปืนใหม่ (วาร์ปไปร้านปืน)", State.AutoBuyGuns, function(on)
+        State.AutoBuyGuns = on
+    end)
+    addToggle(PageFarm, "Auto ใส่ปืนดีที่สุด (EquipGun)", State.AutoEquipGun, function(on)
+        State.AutoEquipGun = on
+    end)
+
+    addSection(PageFarm, "สัตว์เลี้ยง รางวัล และระบบช่วย")
+    addToggle(PageFarm, "Auto ใส่สัตว์เลี้ยงดีที่สุด (EquipBest)", State.AutoEquipBest, function(on)
+        State.AutoEquipBest = on
+    end)
+    addToggle(PageFarm, "Auto รับของ Christmas Pass", State.AutoPass, function(on)
+        State.AutoPass = on
+    end)
+    addToggle(PageFarm, "Auto รับและใส่ Trail (Animal Index)", State.AutoTrails, function(on)
+        State.AutoTrails = on
+    end)
+    addToggle(PageFarm, "Auto รับกล่องฟรี (FreeChest)", State.AutoFreeChest, function(on)
+        State.AutoFreeChest = on
+        if on then FarmLoop.FreeChestTried = false end
+    end)
+    addToggle(PageFarm, "กันโดนเตะ AFK (Anti-AFK)", State.AntiAfk, function(on)
+        State.AntiAfk = on
+    end)
+
+    -- แท็บ 2: วาร์ป
+    addSection(PageWarp, "จุดสำคัญในแมพ")
+    addButton(PageWarp, "จุดเกิด (Spawn)", nil, function()
+        local sp = workspace:FindFirstChild("Spawn")
+        local sl = sp and sp:FindFirstChild("SpawnLocation")
+        teleportPos(sl and sl.Position or Vector3.new(0, 1.5, 0), 4)
+        setStatus("วาร์ปไป Spawn แล้ว")
+    end)
+    addButton(PageWarp, "เส้นยิง / จุดสโคป (ScopeZone)", nil, function()
+        teleportPos(findTaggedPos("ScopeZone", Config.LinePos), 4)
+        setStatus("วาร์ปไป ScopeZone แล้ว")
+    end)
+    addButton(PageWarp, "AFK Station ของฉัน", Color3.fromRGB(45, 130, 90), function()
+        local pos = getAfkOriginPos(getMyAfkStation())
+        if pos then
+            teleportPos(pos, 4)
+            setStatus("วาร์ปไป AFK Station ของคุณแล้ว")
+        else
+            setStatus("ไม่พบ AFK Station ของคุณ")
+        end
+    end)
+    addButton(PageWarp, "Admin AFK Station (ถ้าเกิด)", Color3.fromRGB(165, 65, 55), function()
+        local pos = getAfkOriginPos(workspace:FindFirstChild("AdminAfkStation"))
+        if pos then
+            teleportPos(pos, 4)
+            setStatus("วาร์ปไป Admin AFK Station แล้ว")
+        else
+            setStatus("ตอนนี้ยังไม่มี Admin AFK Station เกิด")
+        end
+    end)
+    addButton(PageWarp, "ร้านปืน (Gun Shop)", nil, function()
+        teleportPos(findTaggedPos("GunShopPad", Vector3.new(-76.48, 0.92, 8.99)), 4)
+        setStatus("วาร์ปไป Gun Shop แล้ว")
+    end)
+    addButton(PageWarp, "ร้านขาย (Sell Shop)", nil, function()
+        teleportPos(findTaggedPos("SellPad", Vector3.new(82.25, 0.92, 8.99)), 4)
+        setStatus("วาร์ปไป Sell Shop แล้ว")
+    end)
+    addButton(PageWarp, "เครื่อง Frost Machine", nil, function()
+        local fm = workspace:FindFirstChild("FrostWeatherMachine")
+        local pr = fm and fm:FindFirstChild("Prompt")
+        teleportPos(pr and pr:IsA("BasePart") and pr.Position or Vector3.new(54.5, 5, 3.66), 3)
+        setStatus("วาร์ปไป Frost Machine แล้ว")
+    end)
+    addButton(PageWarp, "พอร์ทัล Sleigh Run", nil, function()
+        teleportPos(findTaggedPos("SleighRunPortalZone", Vector3.new(-49.5, 7.25, 17.57)), 2)
+        setStatus("วาร์ปไป Sleigh Run Portal แล้ว")
+    end)
+    addButton(PageWarp, "ป้าย Event Sign", nil, function()
+        teleportPos(findTaggedPos("EventSign", Vector3.new(117.9, 1, -4)), 4)
+        setStatus("วาร์ปไป Event Sign แล้ว")
+    end)
+
+    addSection(PageWarp, "ด่าน Stage 1 - 18")
+    if #StageCache == 0 then buildStageAndCreatureCache() end
+    for _, st in ipairs(StageCache) do
+        addButton(PageWarp, string.format("Stage %d: %s", st.index, st.name), Color3.fromRGB(52, 60, 82), function()
+            teleportPos(Vector3.new(0, st.floorY, st.laneZ), 5)
+            setStatus(string.format("วาร์ปไป Stage %d (%s)", st.index, st.name))
+        end)
+    end
+
+    -- แท็บ 3: เสริม
+    addSection(PageAddon, "มองทะลุ (ESP)")
+    addToggle(PageAddon, "ESP สัตว์ใน HerdView", State.EspAnimals, function(on)
+        State.EspAnimals = on
+        if not on then clearAllEsp() end
+        setStatus(on and "เปิด ESP สัตว์แล้ว" or "ปิด ESP สัตว์แล้ว")
+    end)
+    addToggle(PageAddon, "ESP เฉพาะด่านที่สโคปถึง", Config.EspOnlyReachable, function(on)
+        Config.EspOnlyReachable = on
+    end)
+    addTextRow(PageAddon, "กรองชื่อสัตว์ใน ESP (ว่าง = ทั้งหมด)", Config.EspFilterName, function(t)
+        Config.EspFilterName = t
+    end)
+
+    addSection(PageAddon, "การเคลื่อนที่ (ไม่ใช้ Remote)")
+    addToggle(PageAddon, "ทะลุกำแพง (Noclip)", State.Noclip, function(on)
+        State.Noclip = on
+        if not on then restoreNoclip() end
+        setStatus(on and "เปิด Noclip" or "ปิด Noclip (คืนค่าเดิม)")
+    end)
+    addToggle(PageAddon, "วิ่งเร็ว (Fast Run)", State.FastRun, function(on)
+        local hum = getHumanoid()
+        if on and hum then saveHumanoidDefaults(hum) end
+        State.FastRun = on
+        applySpeedAndJump()
+        setStatus(on and ("วิ่งเร็ว: " .. tostring(Config.WalkSpeedValue)) or "ปิดวิ่งเร็ว (คืนค่าเดิม)")
+    end)
+    addNumberRow(PageAddon, "ความเร็ววิ่ง", Config.WalkSpeedValue, 5, 16, 200, function(v)
+        Config.WalkSpeedValue = v
+        if State.FastRun then applySpeedAndJump() end
+    end)
+
+    addToggle(PageAddon, "กระโดดสูง (High Jump)", State.HighJump, function(on)
+        local hum = getHumanoid()
+        if on and hum then saveHumanoidDefaults(hum) end
+        State.HighJump = on
+        applySpeedAndJump()
+        setStatus(on and ("กระโดดสูง: " .. tostring(Config.JumpPowerValue)) or "ปิดกระโดดสูง (คืนค่าเดิม)")
+    end)
+    addNumberRow(PageAddon, "แรงกระโดด", Config.JumpPowerValue, 10, 50, 250, function(v)
+        Config.JumpPowerValue = v
+        if State.HighJump then applySpeedAndJump() end
+    end)
+
+    addToggle(PageAddon, "กระโดดไม่จำกัด (Inf Jump)", State.InfJump, function(on)
+        State.InfJump = on
+        setStatus(on and "เปิดกระโดดไม่จำกัด" or "ปิดกระโดดไม่จำกัด")
+    end)
+
+    local setFlyUI, setFloatUI = nil, nil
+
+    setFlyUI = addToggle(PageAddon, "บิน (Fly)", State.Fly, function(on)
+        State.Fly = on
+        if on then
+            if State.Float then
+                State.Float = false
+                stopFloat()
+                if setFloatUI then setFloatUI(false) end
+            end
+            startFly()
+        else
+            stopFly()
+        end
+        refreshUpDownVisibility()
+        setStatus(on and "เปิดบิน (จอย/WASD + ปุ่มขึ้นลง)" or "ปิดบิน (คืนค่าเดิม)")
+    end)
+    addNumberRow(PageAddon, "ความเร็วบิน", Config.FlySpeedValue, 10, 20, 250, function(v)
+        Config.FlySpeedValue = v
+    end)
+
+    setFloatUI = addToggle(PageAddon, "ลอยตัว (Float)", State.Float, function(on)
+        State.Float = on
+        if on then
+            if State.Fly then
+                State.Fly = false
+                stopFly()
+                if setFlyUI then setFlyUI(false) end
+            end
+            startFloat()
+        else
+            stopFloat()
+        end
+        refreshUpDownVisibility()
+        setStatus(on and "เปิดลอยตัว (กดขึ้น/ลงเพื่อปรับระดับ)" or "ปิดลอยตัว (ลบแท่นล่องหน)")
+    end)
+
+    -- อัปเดตแถบสถานะทุก 0.4 วินาที
+    task.spawn(function()
+        while Alive do
+            local reach = LocalPlayer:GetAttribute("ReachStage") or "?"
+            local money = formatNumber(LocalPlayer:GetAttribute("Money"))
+            local lockRem = math.max(0, FarmLoop.LockUntil - os.clock())
+            local lockTxt = lockRem > 0.1 and string.format(" | รอ %.1fวิ", lockRem) or ""
+            StatusTopLbl.Text = string.format("S%s [%s] เงิน:%s | ยิง:%d จับ:%d%s", tostring(reach), Stats.mode, money, Stats.shots, Stats.kills, lockTxt)
+            StatusLbl.Text = StatusText
+            task.wait(0.4)
+        end
+    end)
+end
+
+-- ==================================================================
+-- [14.5] หน้าต่างสถานะแยก (ตัวละคร / ตัวที่ยิงได้ / สัตว์แต่ละโซน)
+-- ==================================================================
+-- สร้างหน้าต่างสถานะแยก (แยกฟังก์ชันเพื่อให้จำนวน local ไม่เกินลิมิต 200 ของ Luau)
+local function buildStatusUI()
+    local StatusOpenBtn = Instance.new("TextButton")
+    StatusOpenBtn.Name = "ToggleStatusWin"
+    StatusOpenBtn.Size = UDim2.fromOffset(92, 34)
+    StatusOpenBtn.Position = UDim2.new(0, 12, 0.5, 24)
+    StatusOpenBtn.BackgroundColor3 = Color3.fromRGB(32, 148, 118)
+    StatusOpenBtn.TextColor3 = Color3.new(1, 1, 1)
+    StatusOpenBtn.Font = Enum.Font.GothamBold
+    StatusOpenBtn.TextSize = 13
+    StatusOpenBtn.Text = "สถานะ"
+    StatusOpenBtn.Parent = Gui
+    Instance.new("UICorner", StatusOpenBtn).CornerRadius = UDim.new(0, 8)
+    local stBtnStroke = Instance.new("UIStroke", StatusOpenBtn)
+    stBtnStroke.Color = Color3.new(1, 1, 1)
+    stBtnStroke.Thickness = 1.5
+
+    local StatusWin = Instance.new("Frame")
+    StatusWin.Name = "StatusWindow"
+    StatusWin.Size = UDim2.fromOffset(344, 428)
+    StatusWin.Position = UDim2.new(0.5, -172, 0.5, -214)
+    StatusWin.BackgroundColor3 = Color3.fromRGB(18, 21, 29)
+    StatusWin.BorderSizePixel = 0
+    StatusWin.Visible = Config.ShowStatusOnStart == true
+    StatusWin.Parent = Gui
+    Instance.new("UICorner", StatusWin).CornerRadius = UDim.new(0, 12)
+    local statusWinStroke = Instance.new("UIStroke", StatusWin)
+    statusWinStroke.Color = Color3.fromRGB(52, 175, 142)
+    statusWinStroke.Thickness = 2
+
+    local StatusHeader = Instance.new("Frame")
+    StatusHeader.Size = UDim2.new(1, 0, 0, 36)
+    StatusHeader.BackgroundColor3 = Color3.fromRGB(24, 31, 42)
+    StatusHeader.BorderSizePixel = 0
+    StatusHeader.Parent = StatusWin
+    Instance.new("UICorner", StatusHeader).CornerRadius = UDim.new(0, 12)
+
+    local StatusTitle = Instance.new("TextLabel")
+    StatusTitle.Size = UDim2.new(1, -56, 1, 0)
+    StatusTitle.Position = UDim2.fromOffset(12, 0)
+    StatusTitle.BackgroundTransparency = 1
+    StatusTitle.TextXAlignment = Enum.TextXAlignment.Left
+    StatusTitle.Font = Enum.Font.GothamBold
+    StatusTitle.TextSize = 13.5
+    StatusTitle.TextColor3 = Color3.fromRGB(235, 250, 245)
+    StatusTitle.Text = "สถานะ & ข้อมูลเรียลไทม์"
+    StatusTitle.Parent = StatusHeader
+
+    local StatusMinBtn = Instance.new("TextButton")
+    StatusMinBtn.Size = UDim2.fromOffset(30, 24)
+    StatusMinBtn.Position = UDim2.new(1, -36, 0.5, -12)
+    StatusMinBtn.BackgroundColor3 = Color3.fromRGB(55, 65, 82)
+    StatusMinBtn.TextColor3 = Color3.new(1, 1, 1)
+    StatusMinBtn.Font = Enum.Font.GothamBold
+    StatusMinBtn.TextSize = 14
+    StatusMinBtn.Text = "-"
+    StatusMinBtn.Parent = StatusHeader
+    Instance.new("UICorner", StatusMinBtn).CornerRadius = UDim.new(0, 6)
+
+    makeDraggable(StatusHeader, StatusWin)
+    makeDraggable(StatusOpenBtn, StatusOpenBtn)
+    trackConn(StatusOpenBtn.Activated:Connect(function() StatusWin.Visible = not StatusWin.Visible end))
+    trackConn(StatusMinBtn.Activated:Connect(function() StatusWin.Visible = false end))
+
+    -- แถบแท็บย่อยในหน้าต่างสถานะ
+    local StTabBar = Instance.new("Frame")
+    StTabBar.Size = UDim2.new(1, -16, 0, 30)
+    StTabBar.Position = UDim2.fromOffset(8, 42)
+    StTabBar.BackgroundTransparency = 1
+    StTabBar.Parent = StatusWin
+    local stTabLay = Instance.new("UIListLayout", StTabBar)
+    stTabLay.FillDirection = Enum.FillDirection.Horizontal
+    stTabLay.Padding = UDim.new(0, 6)
+
+    local StPages, StTabBtns = {}, {}
+    local ActiveStatusTab = "ตัวละคร"
+
+    local function createStatusPage(name)
+        local sc = Instance.new("ScrollingFrame")
+        sc.Name = "StPage_" .. name
+        sc.Size = UDim2.new(1, -16, 1, -86)
+        sc.Position = UDim2.fromOffset(8, 78)
+        sc.BackgroundTransparency = 1
+        sc.BorderSizePixel = 0
+        sc.ScrollBarThickness = 5
+        sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+        sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        sc.Visible = false
+        sc.Parent = StatusWin
+        local lay = Instance.new("UIListLayout", sc)
+        lay.Padding = UDim.new(0, 7)
+        lay.SortOrder = Enum.SortOrder.LayoutOrder
+        local pad = Instance.new("UIPadding", sc)
+        pad.PaddingBottom = UDim.new(0, 8)
+        pad.PaddingRight = UDim.new(0, 6)
+        StPages[name] = sc
+
+        local tb = Instance.new("TextButton")
+        tb.Size = UDim2.new(0.333, -4, 1, 0)
+        tb.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
+        tb.TextColor3 = Color3.fromRGB(200, 210, 222)
+        tb.Font = Enum.Font.GothamBold
+        tb.TextSize = 12.5
+        tb.Text = name
+        tb.Parent = StTabBar
+        Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7)
+        StTabBtns[name] = tb
+        return sc, tb
+    end
+
+    local StPageChar, StBtnChar = createStatusPage("ตัวละคร")
+    local StPageCatch, StBtnCatch = createStatusPage("ยิงได้")
+    local StPageZone, StBtnZone = createStatusPage("แต่ละโซน")
+
+    local function showStatusTab(name)
+        ActiveStatusTab = name
+        for k, pg in pairs(StPages) do
+            pg.Visible = (k == name)
+            local tb = StTabBtns[k]
+            if tb then
+                tb.BackgroundColor3 = (k == name) and Color3.fromRGB(32, 148, 118) or Color3.fromRGB(32, 38, 50)
+                tb.TextColor3 = (k == name) and Color3.new(1, 1, 1) or Color3.fromRGB(195, 205, 218)
+            end
+        end
+    end
+
+    trackConn(StBtnChar.Activated:Connect(function() showStatusTab("ตัวละคร") end))
+    trackConn(StBtnCatch.Activated:Connect(function() showStatusTab("ยิงได้") end))
+    trackConn(StBtnZone.Activated:Connect(function() showStatusTab("แต่ละโซน") end))
+    showStatusTab("ตัวละคร")
+
+    -- ตัวช่วยสร้างการ์ดและแถวข้อมูลแบบสะอาดตา
+    local function makeInfoCard(parent, titleText, accentColor)
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, 0, 0, 0)
+        card.AutomaticSize = Enum.AutomaticSize.Y
+        card.BackgroundColor3 = Color3.fromRGB(25, 29, 39)
+        card.BorderSizePixel = 0
+        card.Parent = parent
+        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 9)
+        local st = Instance.new("UIStroke", card)
+        st.Color = Color3.fromRGB(46, 54, 72)
+        st.Thickness = 1
+
+        local pad = Instance.new("UIPadding", card)
+        pad.PaddingTop = UDim.new(0, 8)
+        pad.PaddingBottom = UDim.new(0, 8)
+        pad.PaddingLeft = UDim.new(0, 10)
+        pad.PaddingRight = UDim.new(0, 10)
+
+        local lay = Instance.new("UIListLayout", card)
+        lay.Padding = UDim.new(0, 4)
+        lay.SortOrder = Enum.SortOrder.LayoutOrder
+
+        if titleText and titleText ~= "" then
+            local hdr = Instance.new("TextLabel")
+            hdr.Size = UDim2.new(1, 0, 0, 18)
+            hdr.BackgroundTransparency = 1
+            hdr.TextXAlignment = Enum.TextXAlignment.Left
+            hdr.Font = Enum.Font.GothamBold
+            hdr.TextSize = 12
+            hdr.TextColor3 = accentColor or Color3.fromRGB(110, 220, 185)
+            hdr.Text = titleText
+            hdr.Parent = card
+        end
+        return card
+    end
+
+    local function makeKVRow(card, keyText, valColor)
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, 0, 0, 18)
+        row.BackgroundTransparency = 1
+        row.Parent = card
+
+        local kLbl = Instance.new("TextLabel")
+        kLbl.Size = UDim2.new(0.46, 0, 1, 0)
+        kLbl.BackgroundTransparency = 1
+        kLbl.TextXAlignment = Enum.TextXAlignment.Left
+        kLbl.Font = Enum.Font.Gotham
+        kLbl.TextSize = 11.5
+        kLbl.TextColor3 = Color3.fromRGB(170, 180, 198)
+        kLbl.Text = keyText
+        kLbl.Parent = row
+
+        local vLbl = Instance.new("TextLabel")
+        vLbl.Size = UDim2.new(0.54, 0, 1, 0)
+        vLbl.Position = UDim2.new(0.46, 0, 0, 0)
+        vLbl.BackgroundTransparency = 1
+        vLbl.TextXAlignment = Enum.TextXAlignment.Right
+        vLbl.Font = Enum.Font.GothamBold
+        vLbl.TextSize = 11.5
+        vLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        vLbl.TextColor3 = valColor or Color3.fromRGB(240, 244, 250)
+        vLbl.Text = "-"
+        vLbl.Parent = row
+        return vLbl
+    end
+
+    -- === หน้า 1: ข้อมูลตัวละคร ===
+    local CardFinance = makeInfoCard(StPageChar, "การเงินและรายได้", Color3.fromRGB(110, 235, 145))
+    local CharVal = {}
+    CharVal.Money = makeKVRow(CardFinance, "เงินที่มี", Color3.fromRGB(120, 245, 150))
+    CharVal.Income = makeKVRow(CardFinance, "รายได้สัตว์เลี้ยง", Color3.fromRGB(255, 225, 115))
+    CharVal.Earned = makeKVRow(CardFinance, "เงินสะสมทั้งหมด")
+    CharVal.CashBoost = makeKVRow(CardFinance, "ตัวคูณเงิน", Color3.fromRGB(255, 200, 95))
+    CharVal.Candy = makeKVRow(CardFinance, "แคนดี้เคน", Color3.fromRGB(255, 150, 175))
+
+    local CardScope = makeInfoCard(StPageChar, "สโคปและการฝึก", Color3.fromRGB(110, 195, 255))
+    CharVal.Mode = makeKVRow(CardScope, "สถานะฟาร์ม", Color3.fromRGB(130, 225, 255))
+    CharVal.ReachStage = makeKVRow(CardScope, "ด่านที่สโคปถึง", Color3.fromRGB(130, 245, 180))
+    CharVal.EdgeDist = makeKVRow(CardScope, "ระยะยิงจริง")
+    CharVal.ScopePts = makeKVRow(CardScope, "แต้มสโคป (Range)")
+    CharVal.TrainMult = makeKVRow(CardScope, "ตัวคูณฝึก AFK", Color3.fromRGB(205, 165, 255))
+    CharVal.AfkLvl = makeKVRow(CardScope, "เลเวลหุ่น AFK")
+
+    local CardGear = makeInfoCard(StPageChar, "อุปกรณ์และสถิติ", Color3.fromRGB(255, 195, 110))
+    CharVal.Gun = makeKVRow(CardGear, "ปืนที่ถือ", Color3.fromRGB(255, 220, 130))
+    CharVal.FarmLvl = makeKVRow(CardGear, "เลเวลฟาร์ม")
+    CharVal.Pets = makeKVRow(CardGear, "สัตว์เลี้ยงที่ใส่")
+    CharVal.Trail = makeKVRow(CardGear, "Trail ที่ใส่อยู่")
+    CharVal.Caught = makeKVRow(CardGear, "จับสัตว์สะสม")
+    CharVal.BestCatch = makeKVRow(CardGear, "สถิติจับสูงสุด", Color3.fromRGB(255, 215, 95))
+    CharVal.IndexProg = makeKVRow(CardGear, "Animal Index")
+
+    -- === หน้า 2: ตัวที่เรายิงได้ ===
+    local CardLatest = makeInfoCard(StPageCatch, "ตัวล่าสุดที่ยิงได้", Color3.fromRGB(255, 215, 110))
+
+    local LatestHeaderRow = Instance.new("Frame")
+    LatestHeaderRow.Size = UDim2.new(1, 0, 0, 26)
+    LatestHeaderRow.BackgroundTransparency = 1
+    LatestHeaderRow.Parent = CardLatest
+
+    local LatestNameLbl = Instance.new("TextLabel")
+    LatestNameLbl.Size = UDim2.new(0.62, 0, 1, 0)
+    LatestNameLbl.BackgroundTransparency = 1
+    LatestNameLbl.TextXAlignment = Enum.TextXAlignment.Left
+    LatestNameLbl.Font = Enum.Font.GothamBold
+    LatestNameLbl.TextSize = 15
+    LatestNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    LatestNameLbl.TextColor3 = Color3.new(1, 1, 1)
+    LatestNameLbl.Text = "ยังไม่มียอดจับในรอบนี้"
+    LatestNameLbl.Parent = LatestHeaderRow
+
+    local LatestTierPill = Instance.new("TextLabel")
+    LatestTierPill.Size = UDim2.new(0.36, 0, 0, 22)
+    LatestTierPill.Position = UDim2.new(0.64, 0, 0.5, -11)
+    LatestTierPill.BackgroundColor3 = Color3.fromRGB(48, 56, 74)
+    LatestTierPill.TextColor3 = Color3.new(1, 1, 1)
+    LatestTierPill.Font = Enum.Font.GothamBold
+    LatestTierPill.TextSize = 11
+    LatestTierPill.Text = "-"
+    LatestTierPill.Parent = LatestHeaderRow
+    Instance.new("UICorner", LatestTierPill).CornerRadius = UDim.new(0, 6)
+
+    local CatchVal = {}
+    CatchVal.Cash = makeKVRow(CardLatest, "เงินต่อวิ", Color3.fromRGB(115, 245, 145))
+    CatchVal.Status = makeKVRow(CardLatest, "ติดสถานะ", Color3.fromRGB(255, 215, 115))
+    CatchVal.Size = makeKVRow(CardLatest, "ขนาดตัว")
+    CatchVal.RarityOdds = makeKVRow(CardLatest, "ความแร / โอกาส")
+    CatchVal.Time = makeKVRow(CardLatest, "เวลาที่ยิงได้", Color3.fromRGB(165, 180, 200))
+
+    local CardSession = makeInfoCard(StPageCatch, "สรุปรอบการรันนี้", Color3.fromRGB(130, 195, 255))
+    CatchVal.SessionSummary = makeKVRow(CardSession, "ยิง / จับได้ / ปฏิเสธ", Color3.fromRGB(220, 235, 255))
+
+    local CardHistory = makeInfoCard(StPageCatch, "ประวัติยิงได้ล่าสุด", Color3.fromRGB(185, 195, 220))
+    local HistoryRows = {}
+    for i = 1, 8 do
+        local r = Instance.new("Frame")
+        r.Size = UDim2.new(1, 0, 0, 24)
+        r.BackgroundColor3 = Color3.fromRGB(32, 37, 49)
+        r.Visible = false
+        r.Parent = CardHistory
+        Instance.new("UICorner", r).CornerRadius = UDim.new(0, 6)
+
+        local left = Instance.new("TextLabel")
+        left.Size = UDim2.new(0.60, -6, 1, 0)
+        left.Position = UDim2.fromOffset(6, 0)
+        left.BackgroundTransparency = 1
+        left.TextXAlignment = Enum.TextXAlignment.Left
+        left.Font = Enum.Font.GothamSemibold
+        left.TextSize = 11
+        left.TextTruncate = Enum.TextTruncate.AtEnd
+        left.TextColor3 = Color3.fromRGB(235, 240, 248)
+        left.Parent = r
+
+        local right = Instance.new("TextLabel")
+        right.Size = UDim2.new(0.40, -6, 1, 0)
+        right.Position = UDim2.new(0.60, 0, 0, 0)
+        right.BackgroundTransparency = 1
+        right.TextXAlignment = Enum.TextXAlignment.Right
+        right.Font = Enum.Font.GothamBold
+        right.TextSize = 11
+        right.TextTruncate = Enum.TextTruncate.AtEnd
+        right.TextColor3 = Color3.fromRGB(120, 245, 150)
+        right.Parent = r
+
+        HistoryRows[i] = { frame = r, left = left, right = right }
+    end
+
+    local HistoryEmptyLbl = Instance.new("TextLabel")
+    HistoryEmptyLbl.Size = UDim2.new(1, 0, 0, 20)
+    HistoryEmptyLbl.BackgroundTransparency = 1
+    HistoryEmptyLbl.Font = Enum.Font.Gotham
+    HistoryEmptyLbl.TextSize = 11
+    HistoryEmptyLbl.TextColor3 = Color3.fromRGB(140, 150, 170)
+    HistoryEmptyLbl.Text = "ยังไม่มีประวัติ (เมื่อยิงสัตว์ได้จะขึ้นตรงนี้ทันที)"
+    HistoryEmptyLbl.Parent = CardHistory
+
+    -- === หน้า 3: สัตว์แต่ละโซนตอนนั้น ===
+    local ZoneFilterBtn = Instance.new("TextButton")
+    ZoneFilterBtn.Size = UDim2.new(1, 0, 0, 30)
+    ZoneFilterBtn.BackgroundColor3 = Color3.fromRGB(38, 60, 92)
+    ZoneFilterBtn.TextColor3 = Color3.new(1, 1, 1)
+    ZoneFilterBtn.Font = Enum.Font.GothamBold
+    ZoneFilterBtn.TextSize = 11.5
+    ZoneFilterBtn.Parent = StPageZone
+    Instance.new("UICorner", ZoneFilterBtn).CornerRadius = UDim.new(0, 8)
+
+    local ZoneSummaryLbl = Instance.new("TextLabel")
+    ZoneSummaryLbl.Size = UDim2.new(1, 0, 0, 18)
+    ZoneSummaryLbl.BackgroundTransparency = 1
+    ZoneSummaryLbl.TextXAlignment = Enum.TextXAlignment.Left
+    ZoneSummaryLbl.Font = Enum.Font.Gotham
+    ZoneSummaryLbl.TextSize = 11
+    ZoneSummaryLbl.TextColor3 = Color3.fromRGB(165, 180, 200)
+    ZoneSummaryLbl.Text = "กำลังอ่านสัตว์ใน HerdView..."
+    ZoneSummaryLbl.Parent = StPageZone
+
+    local function refreshZoneFilterBtn()
+        if Config.StatusZoneOnlyReachable then
+            ZoneFilterBtn.Text = "แสดง: เฉพาะโซนที่สโคปถึง [แตะสลับ]"
+            ZoneFilterBtn.BackgroundColor3 = Color3.fromRGB(34, 128, 95)
+        else
+            ZoneFilterBtn.Text = "แสดง: ทุกโซนที่มีสัตว์ตอนนี้ [แตะสลับ]"
+            ZoneFilterBtn.BackgroundColor3 = Color3.fromRGB(45, 76, 122)
+        end
+    end
+    refreshZoneFilterBtn()
+
+    trackConn(ZoneFilterBtn.Activated:Connect(function()
+        Config.StatusZoneOnlyReachable = not Config.StatusZoneOnlyReachable
+        refreshZoneFilterBtn()
+    end))
+
+    -- สร้าง Pool การ์ดโซนไว้ล่วงหน้า 18 ใบ (Stage 1 - 18) เพื่อความลื่นบนมือถือ
+    local ZoneCards = {}
+    for i = 1, 18 do
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(1, 0, 0, 68)
+        c.BackgroundColor3 = Color3.fromRGB(25, 29, 39)
+        c.BorderSizePixel = 0
+        c.Visible = false
+        c.Parent = StPageZone
+        Instance.new("UICorner", c).CornerRadius = UDim.new(0, 8)
+        local cst = Instance.new("UIStroke", c)
+        cst.Color = Color3.fromRGB(48, 56, 74)
+        cst.Thickness = 1
+
+        local topBar = Instance.new("Frame")
+        topBar.Size = UDim2.new(1, -16, 0, 20)
+        topBar.Position = UDim2.fromOffset(8, 5)
+        topBar.BackgroundTransparency = 1
+        topBar.Parent = c
+
+        local titleL = Instance.new("TextLabel")
+        titleL.Size = UDim2.new(0.76, 0, 1, 0)
+        titleL.BackgroundTransparency = 1
+        titleL.TextXAlignment = Enum.TextXAlignment.Left
+        titleL.Font = Enum.Font.GothamBold
+        titleL.TextSize = 12
+        titleL.TextColor3 = Color3.fromRGB(235, 242, 255)
+        titleL.Parent = topBar
+
+        local badge = Instance.new("TextLabel")
+        badge.Size = UDim2.new(0.24, 0, 0, 18)
+        badge.Position = UDim2.new(0.76, 0, 0.5, -9)
+        badge.Font = Enum.Font.GothamBold
+        badge.TextSize = 10
+        badge.TextColor3 = Color3.new(1, 1, 1)
+        badge.Parent = topBar
+        Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 5)
+
+        local bestCashLbl = Instance.new("TextLabel")
+        bestCashLbl.Size = UDim2.new(1, -16, 0, 18)
+        bestCashLbl.Position = UDim2.fromOffset(8, 27)
+        bestCashLbl.BackgroundTransparency = 1
+        bestCashLbl.TextXAlignment = Enum.TextXAlignment.Left
+        bestCashLbl.Font = Enum.Font.GothamSemibold
+        bestCashLbl.TextSize = 11
+        bestCashLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        bestCashLbl.TextColor3 = Color3.fromRGB(130, 245, 155)
+        bestCashLbl.Parent = c
+
+        local bestRareLbl = Instance.new("TextLabel")
+        bestRareLbl.Size = UDim2.new(1, -16, 0, 18)
+        bestRareLbl.Position = UDim2.fromOffset(8, 46)
+        bestRareLbl.BackgroundTransparency = 1
+        bestRareLbl.TextXAlignment = Enum.TextXAlignment.Left
+        bestRareLbl.Font = Enum.Font.GothamSemibold
+        bestRareLbl.TextSize = 11
+        bestRareLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        bestRareLbl.TextColor3 = Color3.fromRGB(255, 215, 120)
+        bestRareLbl.Parent = c
+
+        ZoneCards[i] = {
+            frame = c,
+            stroke = cst,
+            title = titleL,
+            badge = badge,
+            bestCash = bestCashLbl,
+            bestRare = bestRareLbl,
+        }
+    end
+
+    local function refreshStatusCharTab()
+        local reach = tonumber(LocalPlayer:GetAttribute("ReachStage")) or 0
+        local reachName = StageNameByIndex[reach]
+        local money = tonumber(LocalPlayer:GetAttribute("Money")) or 0
+        local income = tonumber(LocalPlayer:GetAttribute("PetIncome")) or 0
+        local earned = tonumber(LocalPlayer:GetAttribute("Earned")) or 0
+        local candy = tonumber(LocalPlayer:GetAttribute("CandyCanes")) or 0
+        local scopePts = tonumber(LocalPlayer:GetAttribute("ScopePoints")) or 0
+        local farmLvl = tonumber(LocalPlayer:GetAttribute("FarmLevel")) or 1
+        local caught = tonumber(LocalPlayer:GetAttribute("Caught")) or 0
+        local bestCatch = tonumber(LocalPlayer:GetAttribute("BestCatch")) or 0
+        local trail = tostring(LocalPlayer:GetAttribute("EquippedTrail") or "")
+        local afkLvl = getAfkLevel()
+
+        local edgeText = "-"
+        if Modules.ScopeReach and type(Modules.ScopeReach.zoomOf) == "function" and type(Modules.ScopeReach.edge) == "function" then
+            local okZ, z = pcall(Modules.ScopeReach.zoomOf, LocalPlayer)
+            if okZ and z then
+                local okE, e = pcall(Modules.ScopeReach.edge, z)
+                if okE and tonumber(e) then
+                    edgeText = string.format("%d studs (Zoom %.1fx)", math.floor(e), tonumber(z) or 0)
+                end
+            end
+        end
+
+        local cashMult = 1
+        if Modules.Eggs and type(Modules.Eggs.cashBoost) == "function" then
+            local ok, m = pcall(Modules.Eggs.cashBoost, LocalPlayer, true)
+            if ok and tonumber(m) then cashMult = tonumber(m) end
+        end
+
+        local trainMult = 1
+        if Modules.AfkStation and type(Modules.AfkStation.gain) == "function" then
+            local ok, m = pcall(Modules.AfkStation.gain, LocalPlayer, 1)
+            if ok and tonumber(m) then trainMult = tonumber(m) end
+        end
+
+        local lockRem = math.max(0, FarmLoop.LockUntil - os.clock())
+        local modeLabel = Stats.mode
+        if lockRem > 0.1 then
+            modeLabel = string.format("%s (รอ %.1fวิ)", Stats.mode, lockRem)
+        end
+
+        CharVal.Money.Text = "$" .. formatNumber(money)
+        CharVal.Income.Text = "$" .. formatNumber(income) .. "/วิ"
+        CharVal.Earned.Text = "$" .. formatNumber(earned)
+        CharVal.CashBoost.Text = string.format("x%g", cashMult)
+        CharVal.Candy.Text = formatNumber(candy)
+
+        CharVal.Mode.Text = modeLabel
+        CharVal.ReachStage.Text = reach > 0 and string.format("S%d (%s)", reach, reachName or "-") or "-"
+        CharVal.EdgeDist.Text = edgeText
+        CharVal.ScopePts.Text = formatNumber(scopePts)
+        CharVal.TrainMult.Text = string.format("x%g", trainMult)
+        CharVal.AfkLvl.Text = "Lv." .. tostring(afkLvl)
+
+        CharVal.Gun.Text = getCurrentGunName()
+        CharVal.FarmLvl.Text = "Lv." .. tostring(farmLvl)
+        CharVal.Pets.Text = getEquippedSummaryText()
+        CharVal.Trail.Text = trail ~= "" and trail or "ไม่ได้ใส่"
+        CharVal.Caught.Text = formatCommas(caught) .. " ตัว"
+        CharVal.BestCatch.Text = "$" .. formatNumber(bestCatch) .. "/วิ"
+
+        local unl, tot = getIndexProgress()
+        CharVal.IndexProg.Text = (tot and tot > 0) and string.format("%d / %d", unl, tot) or (tostring(unl) .. " ตัว")
+    end
+
+    local function refreshStatusCatchTab()
+        CatchVal.SessionSummary.Text = string.format("%d / %d / %d", Stats.shots, Stats.kills, Stats.refused)
+
+        local latest = CatchHistory[1]
+        if latest then
+            LatestNameLbl.Text = latest.shown
+            LatestTierPill.Text = latest.tierShown
+            LatestTierPill.BackgroundColor3 = latest.tierColor or Color3.fromRGB(60, 70, 90)
+
+            local sellTxt = latest.sell and (" (ขาย $" .. formatNumber(latest.sell) .. ")") or ""
+            CatchVal.Cash.Text = "$" .. formatNumber(latest.cash) .. "/วิ" .. sellTxt
+
+            local statusParts = {}
+            if latest.mutation then
+                table.insert(statusParts, latest.mutation)
+            end
+            if latest.mystery then
+                table.insert(statusParts, "Mystery")
+            end
+            if #statusParts == 0 then
+                CatchVal.Status.Text = "ปกติ (ไม่ติดสถานะ)"
+                CatchVal.Status.TextColor3 = Color3.fromRGB(185, 195, 210)
+            else
+                CatchVal.Status.Text = table.concat(statusParts, " + ")
+                CatchVal.Status.TextColor3 = (latest.mutation and MutationColors[latest.mutation]) or Color3.fromRGB(255, 215, 115)
+            end
+
+            CatchVal.Size.Text = latest.sizeName and string.format("x%g (%s)", latest.scale, latest.sizeName) or string.format("x%g (ปกติ)", latest.scale)
+            local oddsTxt = latest.odds and (" • 1 in " .. formatCommas(latest.odds)) or ""
+            CatchVal.RarityOdds.Text = latest.tierShown .. oddsTxt
+            CatchVal.RarityOdds.TextColor3 = latest.tierColor or Color3.fromRGB(235, 240, 250)
+            CatchVal.Time.Text = latest.time or "-"
+        else
+            LatestNameLbl.Text = "ยังไม่มียอดจับในรอบนี้"
+            LatestTierPill.Text = "-"
+            LatestTierPill.BackgroundColor3 = Color3.fromRGB(48, 56, 74)
+            CatchVal.Cash.Text = "-"
+            CatchVal.Status.Text = "-"
+            CatchVal.Size.Text = "-"
+            CatchVal.RarityOdds.Text = "-"
+            CatchVal.Time.Text = "-"
+        end
+
+        local hasHist = #CatchHistory > 0
+        HistoryEmptyLbl.Visible = not hasHist
+        for i = 1, #HistoryRows do
+            local row = HistoryRows[i]
+            local item = CatchHistory[i]
+            if item then
+                local tag = item.mutation and ("[" .. item.mutation .. "] ") or ""
+                local sz = (item.scale and item.scale > 1) and (" x" .. tostring(item.scale)) or ""
+                row.left.Text = string.format("%s%s%s (%s)", tag, item.shown, sz, item.tierShown)
+                row.left.TextColor3 = item.tierColor or Color3.fromRGB(235, 240, 248)
+                row.right.Text = "$" .. formatNumber(item.cash) .. "/วิ"
+                row.frame.Visible = true
+            else
+                row.frame.Visible = false
+            end
+        end
+    end
+
+    local function refreshStatusZoneTab()
+        local hv = workspace:FindFirstChild("HerdView")
+        local reach = tonumber(LocalPlayer:GetAttribute("ReachStage")) or 0
+        local zones = {}
+        local totalAnimals = 0
+
+        if hv then
+            for _, m in ipairs(hv:GetChildren()) do
+                if m:IsA("Model") then
+                    local okP, cf = pcall(function() return m:GetPivot() end)
+                    local pz = (okP and cf) and cf.Position.Z or nil
+                    if pz and math.abs(pz) < 50000 then
+                        local rawName = tostring(m:GetAttribute("Creature") or m.Name)
+                        local herdId = m:GetAttribute("HerdId")
+                        local meta = herdId and HerdMeta[herdId] or nil
+                        local stIdx = (meta and type(meta.Stage) == "number") and meta.Stage or stageIndexFor(rawName, pz)
+                        if type(stIdx) == "number" and stIdx > 0 then
+                            totalAnimals = totalAnimals + 1
+                            local z = zones[stIdx]
+                            if not z then
+                                z = {
+                                    index = stIdx,
+                                    name = StageNameByIndex[stIdx] or ("Stage " .. tostring(stIdx)),
+                                    count = 0,
+                                    bestCash = -1,
+                                    bestCashName = nil,
+                                    bestCashShown = nil,
+                                    bestRareRank = -1,
+                                    bestRareOdds = -1,
+                                    bestRareCash = -1,
+                                    bestRareShown = nil,
+                                    bestRareTier = "",
+                                    bestRareTierShown = "-",
+                                    bestRareColor = Color3.fromRGB(255, 215, 120),
+                                }
+                                zones[stIdx] = z
+                            end
+                            z.count = z.count + 1
+
+                            local cash = cashOf(rawName)
+                            if cash > z.bestCash then
+                                z.bestCash = cash
+                                z.bestCashName = rawName
+                                z.bestCashShown = animalShownName(rawName)
+                            end
+
+                            local rank = animalTierRank(rawName)
+                            local odds = catchOddsOf(rawName, 1, nil) or 0
+                            local isRarer = false
+                            if rank > z.bestRareRank then
+                                isRarer = true
+                            elseif rank == z.bestRareRank then
+                                if odds > z.bestRareOdds then
+                                    isRarer = true
+                                elseif odds == z.bestRareOdds and cash > z.bestRareCash then
+                                    isRarer = true
+                                end
+                            end
+                            if isRarer then
+                                local t = animalTier(rawName)
+                                z.bestRareRank = rank
+                                z.bestRareOdds = odds
+                                z.bestRareCash = cash
+                                z.bestRareShown = animalShownName(rawName)
+                                z.bestRareTier = t
+                                z.bestRareTierShown = animalTierShown(t)
+                                z.bestRareColor = animalTierColor(t)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        local sorted = {}
+        for _, z in pairs(zones) do
+            if (not Config.StatusZoneOnlyReachable) or (reach > 0 and z.index <= reach) then
+                table.insert(sorted, z)
+            end
+        end
+        table.sort(sorted, function(a, b)
+            return a.index > b.index
+        end)
+
+        ZoneSummaryLbl.Text = string.format("สัตว์ในสนามตอนนี้: %d ตัว | แสดง %d โซน (สโคปถึง S%d)", totalAnimals, #sorted, reach)
+
+        for i = 1, #ZoneCards do
+            local card = ZoneCards[i]
+            local z = sorted[i]
+            if z then
+                local canReach = reach > 0 and z.index <= reach
+                card.title.Text = string.format("S%d • %s  (%d ตัว)", z.index, z.name, z.count)
+                card.badge.Text = canReach and "ยิงถึง" or "ไกลเกิน"
+                card.badge.BackgroundColor3 = canReach and Color3.fromRGB(36, 145, 84) or Color3.fromRGB(82, 86, 102)
+                card.stroke.Color = (z.index == reach) and Color3.fromRGB(70, 215, 140) or Color3.fromRGB(48, 56, 74)
+
+                card.bestCash.Text = string.format("เงินเยอะสุด: %s ($%s/วิ)", z.bestCashShown or "-", formatNumber(math.max(0, z.bestCash)))
+                card.bestRare.Text = string.format("แรสุด: %s [%s]", z.bestRareShown or "-", z.bestRareTierShown)
+                card.bestRare.TextColor3 = z.bestRareColor
+                card.frame.Visible = true
+            else
+                card.frame.Visible = false
+            end
+        end
+    end
+
+    -- ลูปอัปเดตหน้าต่างสถานะ (ทำงานเฉพาะตอนหน้าต่างสถานะเปิดอยู่ เพื่อไม่ให้กินเครื่อง)
+    task.spawn(function()
+        while Alive do
+            if StatusWin and StatusWin.Visible then
+                if ActiveStatusTab == "ตัวละคร" then
+                    pcall(refreshStatusCharTab)
+                elseif ActiveStatusTab == "ยิงได้" then
+                    pcall(refreshStatusCatchTab)
+                elseif ActiveStatusTab == "แต่ละโซน" then
+                    pcall(refreshStatusZoneTab)
+                end
+                task.wait(0.6)
+            else
+                task.wait(0.35)
+            end
+        end
+    end)
+end
+
+buildMainUI()
+buildStatusUI()
+
+print("[SFA Hub v3.1] โหลดสคริปเสร็จแล้ว | โหมดเริ่มต้น =", Config.SnipeMode, "| ReachStage =", LocalPlayer:GetAttribute("ReachStage"))
